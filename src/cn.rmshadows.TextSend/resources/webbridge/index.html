@@ -60,6 +60,40 @@
       box-shadow: 0 1px 2px rgba(22, 24, 29, 0.04), 0 8px 24px rgba(22, 24, 29, 0.04);
     }
     .warn.danger { background: #fff5f4; color: #8d2d28; }
+    .gate {
+      margin: 14px 0 8px;
+      padding: 16px;
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      max-width: 22rem;
+      box-shadow: 0 1px 2px rgba(22, 24, 29, 0.04), 0 8px 24px rgba(22, 24, 29, 0.04);
+    }
+    .gate[hidden] { display: none; }
+    .gate h2 { margin: 0 0 8px; font-size: 1rem; color: var(--ink); letter-spacing: 0; text-transform: none; font-weight: 700; }
+    .gate > p { margin: 0 0 12px; color: var(--muted); font-size: 0.9rem; }
+    .gate-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    .gate input {
+      flex: 1 1 8rem;
+      min-width: 0;
+      font-size: 1.25rem;
+      letter-spacing: 0.2em;
+      padding: 10px 12px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      font-variant-numeric: tabular-nums;
+    }
+    .gate button {
+      border: 0;
+      background: var(--accent);
+      color: var(--accent-ink);
+      border-radius: 8px;
+      padding: 10px 16px;
+      font-weight: 650;
+      cursor: pointer;
+    }
+    .gate button:disabled { opacity: 0.55; cursor: default; }
+    .gate .err { color: var(--danger); margin: 10px 0 0; font-size: 0.88rem; min-height: 1.2em; }
     #status { min-height: 1.5em; margin: 0 0 12px; color: var(--muted); font-size: 0.92rem; }
     .ca-row {
       margin: 0 0 12px;
@@ -556,6 +590,15 @@
       <div id="link" class="chip wait">连接中</div>
     </div>
     <div id="warn" class="warn">浏览器传文字、图片和文件。只在可信局域网用。中断可续传，单个最大 20GB。</div>
+    <div id="gate" class="gate" hidden>
+      <h2>网页短码</h2>
+      <p>在电脑「兼容模式」窗口看 8 位数字，输入后进入。不是 App 的 PIN。</p>
+      <div class="gate-row">
+        <input id="gateCode" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="8" autocomplete="one-time-code" placeholder="8 位数字" aria-label="网页短码">
+        <button id="gateGo" type="button">进入</button>
+      </div>
+      <p id="gateErr" class="err"></p>
+    </div>
     <div id="caRow" class="ca-row" hidden>
       <div class="ca-bar">
         <a id="installCa" href="/ca.crt">安装证书</a>

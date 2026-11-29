@@ -233,6 +233,7 @@ public class TextSendMain {
     private static JButton webWayC;
     private static JLabel webHintLabel;
     private static JLabel webStateLabel;
+    private static JLabel webShortLabel;
     private static JTextField webPortField;
     private static JPanel webQrPanel;
     private static BufferedImage webQrImage;
@@ -2671,6 +2672,33 @@ public class TextSendMain {
         exclusive.setSelected(UserConfig.isWebAppExclusive());
         exclusive.setToolTipText("默认关，两个可以同时开。打开后，开网页会停 App 服务，开 App 服务会停网页。");
 
+        JCheckBox shortCode = new JCheckBox("允许短码进页");
+        shortCode.setAlignmentX(Component.LEFT_ALIGNMENT);
+        shortCode.setSelected(UserConfig.isWebShortCodeEnabled());
+        shortCode.setToolTipText("默认关。开后浏览器可只打开 IP:网页端口，输入兼容模式对话框里的 8 位网页短码进会话。与 App PIN 无关。");
+
+        JCheckBox shortRotate = new JCheckBox("网页短码周期更换");
+        shortRotate.setAlignmentX(Component.LEFT_ALIGNMENT);
+        shortRotate.setSelected(UserConfig.isWebShortCodeRotate());
+        shortRotate.setToolTipText("默认关。开后按下方间隔换短码；已进页的会话不踢。需先开「允许短码进页」。");
+
+        JPanel shortRotRow = new JPanel(new FlowLayout(FlowLayout.LEFT, UserConfig.s(6), 0));
+        shortRotRow.setOpaque(false);
+        shortRotRow.setAlignmentX(Component.LEFT_ALIGNMENT);
+        shortRotRow.add(new JLabel("短码更换间隔（分）"));
+        JTextField fieldShortRot = new JTextField(String.valueOf(UserConfig.getWebShortCodeRotateMin()), 3);
+        fieldShortRot.setToolTipText("1–5，默认 3。仅「网页短码周期更换」开启时生效。");
+        sizeDigitField(fieldShortRot, 3);
+        shortRotRow.add(fieldShortRot);
+        Runnable syncShortUi = () -> {
+            boolean on = shortCode.isSelected();
+            shortRotate.setEnabled(on);
+            fieldShortRot.setEnabled(on && shortRotate.isSelected());
+        };
+        shortCode.addActionListener(e -> syncShortUi.run());
+        shortRotate.addActionListener(e -> syncShortUi.run());
+        syncShortUi.run();
+
         JPanel rateRow = new JPanel(new FlowLayout(FlowLayout.LEFT, UserConfig.s(6), 0));
         rateRow.setOpaque(false);
         rateRow.setAlignmentX(Component.LEFT_ALIGNMENT);
@@ -2704,6 +2732,8 @@ public class TextSendMain {
         JTextArea hint = new JTextArea("平时请扫码。打开探测后：客户端点设备会进「待授权」列表，"
                 + "点开后两边显示同一串核对码，对得上再允许。限流、冷却和两份黑名单防骚扰。"
                 + "App 黑名单只拦 App，兼容模式黑名单只拦网页。"
+                + "「允许短码进页」后，手机可手打 IP:网页端口，再输入兼容窗口里的网页短码。"
+                + "短时间错码会写入兼容模式黑名单。"
                 + "默认「探测端口跟随连接端口」，两边都是主界面那个口（连接 TCP，探测 UDP）。"
                 + "防火墙若只放行 TCP，还要放行同号 UDP。");
         hint.setLineWrap(true);
@@ -2764,6 +2794,12 @@ public class TextSendMain {
         panel.add(qrFocusClose);
         panel.add(Box.createVerticalStrut(UserConfig.s(6)));
         panel.add(exclusive);
+        panel.add(Box.createVerticalStrut(UserConfig.s(6)));
+        panel.add(shortCode);
+        panel.add(Box.createVerticalStrut(UserConfig.s(4)));
+        panel.add(shortRotate);
+        panel.add(Box.createVerticalStrut(UserConfig.s(2)));
+        panel.add(shortRotRow);
         panel.add(Box.createVerticalStrut(UserConfig.s(10)));
         panel.add(rateRow);
         panel.add(Box.createVerticalStrut(UserConfig.s(4)));
@@ -2808,6 +2844,10 @@ public class TextSendMain {
             fieldMaxClients.setText("7");
             qrFocusClose.setSelected(true);
             exclusive.setSelected(false);
+            shortCode.setSelected(false);
+            shortRotate.setSelected(false);
+            fieldShortRot.setText("3");
+            syncShortUi.run();
             fieldAuthRate.setText("3");
             fieldAuthCool.setText("10");
             blacklistEditor.clear();
@@ -2822,11 +2862,11 @@ public class TextSendMain {
         settingsScroll.setPreferredSize(new Dimension(UserConfig.s(460), UserConfig.s(520)));
         settingsScroll.getVerticalScrollBar().setUnitIncrement(UserConfig.s(16));
         String opened = settingsSignature(discover, announce, pause, followPort, fieldDiscoPort,
-                fieldMaxClients, qrFocusClose, exclusive, fieldAuthRate, fieldAuthCool,
-                blacklistEditor, webBlacklistEditor);
+                fieldMaxClients, qrFocusClose, exclusive, shortCode, shortRotate, fieldShortRot,
+                fieldAuthRate, fieldAuthCool, blacklistEditor, webBlacklistEditor);
         settingsDirty = () -> !opened.equals(settingsSignature(discover, announce, pause, followPort,
-                fieldDiscoPort, fieldMaxClients, qrFocusClose, exclusive, fieldAuthRate, fieldAuthCool,
-                blacklistEditor, webBlacklistEditor));
+                fieldDiscoPort, fieldMaxClients, qrFocusClose, exclusive, shortCode, shortRotate, fieldShortRot,
+                fieldAuthRate, fieldAuthCool, blacklistEditor, webBlacklistEditor));
         final boolean[] closed = {false};
         settingsAfterClose = () -> {
             if (closed[0]) {
@@ -2860,8 +2900,8 @@ public class TextSendMain {
         settingsDialog.setLocationRelativeTo(frame);
         settingsHandled = false;
         settingsApply = () -> saveSettingsFromDialog(discover, announce, pause, followPort, fieldDiscoPort,
-                fieldMaxClients, qrFocusClose, exclusive, fieldAuthRate, fieldAuthCool,
-                blacklistEditor, webBlacklistEditor, restored[0]);
+                fieldMaxClients, qrFocusClose, exclusive, shortCode, shortRotate, fieldShortRot,
+                fieldAuthRate, fieldAuthCool, blacklistEditor, webBlacklistEditor, restored[0]);
         pane.addPropertyChangeListener(JOptionPane.VALUE_PROPERTY, ev -> {
             if (settingsPrompt || settingsHandled) {
                 return;
@@ -2906,13 +2946,15 @@ public class TextSendMain {
     private static String settingsSignature(JCheckBox discover, JCheckBox announce, JCheckBox pause,
                                             JCheckBox followPort, JTextField fieldDiscoPort,
                                             JTextField fieldMaxClients, JCheckBox qrFocusClose,
-                                            JCheckBox exclusive, JTextField fieldAuthRate,
+                                            JCheckBox exclusive, JCheckBox shortCode, JCheckBox shortRotate,
+                                            JTextField fieldShortRot, JTextField fieldAuthRate,
                                             JTextField fieldAuthCool, AuthBlacklistEditor appList,
                                             AuthBlacklistEditor webList) {
         return discover.isSelected() + "\n" + announce.isSelected() + "\n" + pause.isSelected() + "\n"
                 + followPort.isSelected() + "\n" + fieldDiscoPort.getText() + "\n"
                 + fieldMaxClients.getText() + "\n" + qrFocusClose.isSelected() + "\n"
-                + exclusive.isSelected() + "\n" + fieldAuthRate.getText() + "\n"
+                + exclusive.isSelected() + "\n" + shortCode.isSelected() + "\n" + shortRotate.isSelected() + "\n"
+                + fieldShortRot.getText() + "\n" + fieldAuthRate.getText() + "\n"
                 + fieldAuthCool.getText() + "\n" + appList.text() + "\n" + appList.pending() + "\n"
                 + webList.text() + "\n" + webList.pending();
     }
@@ -2921,7 +2963,8 @@ public class TextSendMain {
     private static boolean saveSettingsFromDialog(JCheckBox discover, JCheckBox announce, JCheckBox pause,
                                                   JCheckBox followPort, JTextField fieldDiscoPort,
                                                   JTextField fieldMaxClients, JCheckBox qrFocusClose,
-                                                  JCheckBox exclusive, JTextField fieldAuthRate,
+                                                  JCheckBox exclusive, JCheckBox shortCode, JCheckBox shortRotate,
+                                                  JTextField fieldShortRot, JTextField fieldAuthRate,
                                                   JTextField fieldAuthCool, AuthBlacklistEditor blacklistEditor,
                                                   AuthBlacklistEditor webBlacklistEditor, boolean restored) {
         boolean follow = followPort.isSelected();
@@ -2972,6 +3015,19 @@ public class TextSendMain {
             flashStatus("冷却秒数须为 0–86400");
             return false;
         }
+        int shortRotN;
+        try {
+            shortRotN = Integer.parseInt(fieldShortRot.getText().trim());
+        } catch (Exception ex) {
+            flashStatus("短码更换间隔须为 1–5 分钟");
+            return false;
+        }
+        if (!UserConfig.setWebShortCodeRotateMin(shortRotN)) {
+            flashStatus("短码更换间隔须为 1–5 分钟");
+            return false;
+        }
+        UserConfig.setWebShortCodeEnabled(shortCode.isSelected());
+        UserConfig.setWebShortCodeRotate(shortCode.isSelected() && shortRotate.isSelected());
         blacklistEditor.commitField();
         UserConfig.setAuthBlacklistText(blacklistEditor.text());
         webBlacklistEditor.commitField();
@@ -4071,6 +4127,18 @@ public class TextSendMain {
             webStateLabel.setForeground(TEXT);
             webStateLabel.setFont(webStateLabel.getFont().deriveFont((float) UserConfig.s(13)));
             webStateLabel.setAlignmentX(Component.LEFT_ALIGNMENT);
+            webShortLabel = new JLabel(" ");
+            webShortLabel.setForeground(TEXT);
+            webShortLabel.setFont(webShortLabel.getFont().deriveFont(Font.BOLD, (float) UserConfig.s(18)));
+            webShortLabel.setAlignmentX(Component.LEFT_ALIGNMENT);
+            webShortLabel.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+            webShortLabel.setToolTipText("点击复制网页短码");
+            webShortLabel.addMouseListener(new MouseAdapter() {
+                @Override
+                public void mouseClicked(MouseEvent e) {
+                    copyWebShortCode();
+                }
+            });
             webPortField = new JTextField(6);
             sizeDigitField(webPortField, 6);
             webPowerBtn = new JButton("启动");
@@ -4103,6 +4171,8 @@ public class TextSendMain {
             north.add(webHintLabel);
             north.add(Box.createVerticalStrut(UserConfig.s(6)));
             north.add(webStateLabel);
+            north.add(Box.createVerticalStrut(UserConfig.s(4)));
+            north.add(webShortLabel);
             north.add(Box.createVerticalStrut(UserConfig.s(4)));
             north.add(portRow);
             int qrSide = UserConfig.s(280);
@@ -4445,6 +4515,25 @@ public class TextSendMain {
             state = "未启动";
         }
         webStateLabel.setText(state);
+        String code = onThis && session
+                ? (wayA ? WebBridgeA.currentShortCode() : WebBridge.currentShortCode())
+                : null;
+        if (webShortLabel != null) {
+            if (code != null) {
+                webShortLabel.setText("网页短码  " + code);
+                webShortLabel.setVisible(true);
+            } else {
+                webShortLabel.setText(" ");
+                webShortLabel.setVisible(UserConfig.isWebShortCodeEnabled() && onThis);
+                if (UserConfig.isWebShortCodeEnabled() && onThis && !session) {
+                    webShortLabel.setText("网页短码（会话已过期）");
+                } else if (UserConfig.isWebShortCodeEnabled() && !onThis) {
+                    webShortLabel.setText("网页短码（启动后显示）");
+                } else {
+                    webShortLabel.setVisible(false);
+                }
+            }
+        }
         webPowerBtn.setText(onThis ? "停止" : (active != 0 ? "切换并启动" : "启动"));
         webRefreshBtn.setEnabled(onThis);
         if (!webPortField.isFocusOwner()) {
@@ -4498,6 +4587,25 @@ public class TextSendMain {
         } catch (Exception e) {
             String msg = e.getMessage() == null ? "打不开根证书" : e.getMessage();
             JOptionPane.showMessageDialog(webDialog, msg, "兼容模式", JOptionPane.ERROR_MESSAGE);
+        }
+    }
+
+    private static void copyWebShortCode() {
+        if (webWayShown != 'A' && webWayShown != 'B' && webWayShown != 'C') {
+            return;
+        }
+        boolean wayA = webWayShown == 'A';
+        if (!webWayRunning(webWayShown)) {
+            return;
+        }
+        String code = wayA ? WebBridgeA.currentShortCode() : WebBridge.currentShortCode();
+        if (code == null || code.isBlank()) {
+            return;
+        }
+        copyText(code);
+        webCopiedUntil = System.currentTimeMillis() + 2500;
+        if (webStateLabel != null) {
+            webStateLabel.setText("已复制网页短码");
         }
     }
 

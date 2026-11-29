@@ -672,6 +672,11 @@
     var sendTotal = 0;
     var sendDone = 0;
     var dropzone = document.getElementById("dropzone");
+    function isIos() {
+      var ua = navigator.userAgent || "";
+      return /iPad|iPhone|iPod/.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+    }
+    var onIos = isIos();
     function lockPicks(off) {
       [pickImg, pickFile, pickDir].forEach(function (b) {
         if (!b) return;
@@ -692,15 +697,112 @@
     var hash = location.hash.charAt(0) === "#" ? location.hash.slice(1) : location.hash;
     var keyB64 = new URLSearchParams(hash).get("k") || "";
     var modeA = modeHint === "A" || (!!token && !keyB64);
-    if (modeA) {
-      if (!sid || !token) {
-        status.textContent = "请用" + hostWord + "上「A 明文」二维码打开，不要手打地址。";
-        setLink("dead", "未连接");
-        sendBtn.disabled = true;
-        box.disabled = true;
-        lockPicks(true);
-        return;
+    function showDeadNeedQr() {
+      setLink("dead", "未连接");
+      sendBtn.disabled = true;
+      box.disabled = true;
+      lockPicks(true);
+      status.textContent = modeA
+        ? ("请用" + hostWord + "上「A 明文」二维码打开，不要手打地址。")
+        : ("请用" + hostWord + "上「兼容模式」的二维码打开，或在设置里开启「允许短码进页」。");
+    }
+    function showShortGate() {
+      var gate = document.getElementById("gate");
+      var gateCode = document.getElementById("gateCode");
+      var gateGo = document.getElementById("gateGo");
+      var gateErr = document.getElementById("gateErr");
+      var grid = document.querySelector(".grid");
+      if (grid) grid.hidden = true;
+      if (warnEl) warnEl.hidden = true;
+      if (gate) gate.hidden = false;
+      setLink("wait", "输入短码");
+      status.textContent = "在" + hostWord + "「兼容模式」窗口查看网页短码。";
+      sendBtn.disabled = true;
+      box.disabled = true;
+      lockPicks(true);
+      function setErr(msg) {
+        if (gateErr) gateErr.textContent = msg || "";
       }
+      function submit() {
+        var code = (gateCode && gateCode.value || "").replace(/\D/g, "");
+        if (gateCode) gateCode.value = code;
+        if (code.length !== 8) {
+          setErr("请输入 8 位数字");
+          return;
+        }
+        if (gateGo) gateGo.disabled = true;
+        setErr("正在进入…");
+        fetch("/api/claim", {
+          method: "POST",
+          headers: { "Content-Type": "application/json; charset=utf-8" },
+          body: JSON.stringify({ code: code }),
+          cache: "no-store"
+        }).then(function (r) {
+          return r.text().then(function (t) {
+            return { status: r.status, text: t };
+          });
+        }).then(function (res) {
+          if (res.status === 200) {
+            var info;
+            try { info = JSON.parse(res.text || "{}"); }
+            catch (e) { throw new Error("响应无效"); }
+            if (!info.url) throw new Error("没有链接");
+            location.replace(info.url);
+            return;
+          }
+          if (gateGo) gateGo.disabled = false;
+          if (res.status === 403) {
+            setErr("错码过多，此地址已被拉黑。请在" + hostWord + "设置里从兼容模式黑名单移除。");
+            setLink("dead", "已拉黑");
+            return;
+          }
+          if (res.status === 404) {
+            setErr("短码进页未开启。请扫码，或在" + hostWord + "设置里打开「允许短码进页」。");
+            return;
+          }
+          if (res.status === 503) {
+            setErr("会话已过期。请在" + hostWord + "上点「刷新会话」后再试。");
+            return;
+          }
+          if (res.status === 401) {
+            setErr("短码不对，请重试。");
+            return;
+          }
+          setErr("无法进入（" + res.status + "）");
+        }).catch(function (err) {
+          if (gateGo) gateGo.disabled = false;
+          setErr((err && err.message) || "网络错误");
+        });
+      }
+      if (gateGo) gateGo.addEventListener("click", submit);
+      if (gateCode) {
+        gateCode.addEventListener("keydown", function (e) {
+          if (e.key === "Enter") {
+            e.preventDefault();
+            submit();
+          }
+        });
+        gateCode.focus();
+      }
+    }
+    var needCreds = modeA ? (!sid || !token) : (!sid || !keyB64);
+    if (needCreds) {
+      fetch("/api/meta", { cache: "no-store" }).then(function (r) {
+        if (!r.ok) return null;
+        return r.json();
+      }).then(function (info) {
+        if (info && info.host) applyHost(String(info.host));
+        if (info && info.shortCodeEnabled) {
+          showShortGate();
+          return;
+        }
+        showDeadNeedQr();
+      }).catch(function () {
+        showDeadNeedQr();
+      });
+      return;
+    }
+    if (modeA) {
       var modeLabel = document.getElementById("modeLabel");
       if (modeLabel) modeLabel.textContent = "兼容 · 未加密";
       if (warnEl) {
@@ -722,14 +824,6 @@
         var tlsLabel = document.getElementById("modeLabel");
         if (tlsLabel) tlsLabel.textContent = "兼容 · 证书";
       }
-      if (!sid || !keyB64) {
-        status.textContent = "请用" + hostWord + "上「兼容模式」的二维码打开，不要手打地址。";
-        setLink("dead", "未连接");
-        sendBtn.disabled = true;
-        box.disabled = true;
-        lockPicks(true);
-        return;
-      }
       if (location.protocol === "https:") {
         var caRow = document.getElementById("caRow");
         var installCa = document.getElementById("installCa");
@@ -737,6 +831,14 @@
           installCa.href = "/ca.crt?s=" + encodeURIComponent(sid);
           caRow.hidden = false;
         }
+      }
+    }
+    if (onIos && location.protocol === "http:" && warnEl) {
+      var iosTip = "iPhone/iPad 会提示「不安全」。点继续访问即可；要少弹窗，请在" + hostWord + "上改用 C 证书模式并安装根证书。";
+      if (warnEl.innerHTML) warnEl.innerHTML += "<br>" + iosTip;
+      else {
+        warnEl.className = "warn danger";
+        warnEl.textContent = iosTip;
       }
     }
     var key = null;
@@ -775,6 +877,7 @@
       dropped = true;
       sendSeq++;
       pending = [];
+      eventsHeld = false;
       fileBusy = false;
       setProgress(false);
       renderPending();
@@ -789,6 +892,8 @@
     var es = null;
     var downTimer = null;
     var pickerArmed = false;
+    // iOS Safari：SSE 占着连接时，大 POST 常「成功一块后下一请求永远不返回」；上传时先挂起下行。
+    var eventsHeld = false;
     function quietCloseEvents() {
       if (downTimer) {
         clearTimeout(downTimer);
@@ -800,7 +905,16 @@
       try { es.close(); } catch (err) {}
       es = null;
     }
+    function holdEvents() {
+      eventsHeld = true;
+      quietCloseEvents();
+    }
+    function releaseEvents() {
+      eventsHeld = false;
+      if (alive && !dropped) openEvents();
+    }
     function openEvents() {
+      if (eventsHeld) return;
       quietCloseEvents();
       var stream = new EventSource("/api/events?" + qAuth());
       es = stream;
@@ -881,6 +995,7 @@
     window.addEventListener("pagehide", quietCloseEvents);
     window.addEventListener("pageshow", function () {
       harvestPicked();
+      if (eventsHeld) return;
       if (!es || es.readyState === EventSource.CLOSED) openEvents();
     });
     document.addEventListener("visibilitychange", function () {
@@ -892,6 +1007,7 @@
         return;
       }
       harvestPicked();
+      if (eventsHeld) return;
       if (!es || es.readyState === EventSource.CLOSED) openEvents();
     });
 
@@ -1059,6 +1175,7 @@
           if (activeXhr === xhr) activeXhr = null;
         }
         xhr.open("POST", url);
+        xhr.timeout = 120000;
         var headers = authHeaders({ "Content-Type": "application/octet-stream" });
         Object.keys(headers).forEach(function (k) { xhr.setRequestHeader(k, headers[k]); });
         var t0 = Date.now();
@@ -1080,6 +1197,7 @@
           resolve({ status: xhr.status, text: xhr.responseText || "" });
         };
         xhr.onerror = function () { clear(); reject(new Error("网络错误")); };
+        xhr.ontimeout = function () { clear(); reject(new Error("传输超时，请重试")); };
         xhr.onabort = function () { clear(); reject(new Error("已取消")); };
         xhr.send(body);
       });
@@ -1125,6 +1243,11 @@
     }
     function ensurePool() {
       if (modeA || pool.length || poolFailed || typeof Worker === "undefined") return;
+      // iOS Safari 的 Worker + transferable 容易无响应，加密会卡死且不报错。
+      if (onIos) {
+        poolFailed = true;
+        return;
+      }
       var n = (typeof navigator !== "undefined" && navigator.hardwareConcurrency) || 4;
       if (n < 2) n = 2;
       if (n > 4) n = 4;
@@ -1146,15 +1269,24 @@
       return new Promise(function (resolve, reject) {
         var n = ++sealSeq;
         var settled = false;
+        var timer = setTimeout(function () {
+          if (settled) return;
+          delete sealWait[n];
+          dropWorker(worker);
+          if (!pool.length) poolFailed = true;
+          fail();
+        }, 20000);
         function ok(out) {
           if (settled) return;
           settled = true;
+          clearTimeout(timer);
           resolve(out);
         }
         function fail() {
           if (settled) return;
           settled = true;
-          sealOnPage(plain).then(ok, reject);
+          clearTimeout(timer);
+          sealOnPage(plain).then(resolve, reject);
         }
         sealWait[n] = { resolve: ok, fail: fail };
         try {
@@ -1297,15 +1429,24 @@
       return new Promise(function (resolve, reject) {
         var n = ++sealSeq;
         var settled = false;
+        var timer = setTimeout(function () {
+          if (settled) return;
+          delete sealWait[n];
+          dropWorker(worker);
+          if (!pool.length) poolFailed = true;
+          fail();
+        }, 20000);
         function ok(out) {
           if (settled) return;
           settled = true;
+          clearTimeout(timer);
           resolve(out);
         }
         function fail() {
           if (settled) return;
           settled = true;
-          openOnPage(sealed).then(ok, reject);
+          clearTimeout(timer);
+          openOnPage(sealed).then(resolve, reject);
         }
         sealWait[n] = { resolve: ok, fail: fail };
         try {
@@ -1355,7 +1496,7 @@
         var parts = new Array(chunks);
         var next = 0;
         var inflight = 0;
-        var parallel = 2;
+        var parallel = onIos ? 1 : 2;
         function pump() {
           if (failed) return;
           if (signal && signal.aborted) {
@@ -1586,8 +1727,31 @@
       return new Promise(function (resolve, reject) {
         var blob = file.slice(off, Math.min(file.size, off + len));
         var reader = new FileReader();
-        reader.onload = function () { resolve(new Uint8Array(reader.result)); };
-        reader.onerror = function () { reject(new Error("读不到文件")); };
+        var settled = false;
+        var timer = setTimeout(function () {
+          if (settled) return;
+          settled = true;
+          try { reader.abort(); } catch (e) {}
+          reject(new Error("读文件超时（iCloud 照片请先下载到本机再传）"));
+        }, onIos ? 45000 : 120000);
+        reader.onload = function () {
+          if (settled) return;
+          settled = true;
+          clearTimeout(timer);
+          resolve(new Uint8Array(reader.result));
+        };
+        reader.onerror = function () {
+          if (settled) return;
+          settled = true;
+          clearTimeout(timer);
+          reject(new Error("读不到文件"));
+        };
+        reader.onabort = function () {
+          if (settled) return;
+          settled = true;
+          clearTimeout(timer);
+          reject(new Error("读文件已取消"));
+        };
         reader.readAsArrayBuffer(blob);
       });
     }
@@ -1688,7 +1852,9 @@
         if (!alive) return Promise.reject(new Error("会话已失效，请重新扫码。"));
         if (halted()) return Promise.reject(new Error("已取消"));
         if (start >= file.size) return finish();
-        var parallel = modeA ? 2 : Math.max(1, pool.length || 1);
+        // iOS：完全串行；发送中不预读。否则常「成功一块 → 下一块请求挂死」，续传每次再前进一块。
+        var parallel = onIos ? 1 : (modeA ? 2 : Math.max(1, pool.length || 1));
+        var prefetch = !onIos;
         return new Promise(function (resolve, reject) {
           var nextRead = start;
           var nextSend = start;
@@ -1715,6 +1881,7 @@
               fail(new Error("已取消"));
               return;
             }
+            if (!prefetch && (sending || buffered > 0 || inflight > 0)) return;
             while (inflight + buffered < parallel && nextRead < file.size) {
               var off = nextRead;
               var len = Math.min(chunk, file.size - off);
@@ -1731,7 +1898,7 @@
                   inflight--;
                   buffered++;
                   pumpSend();
-                  pumpRead();
+                  if (prefetch) pumpRead();
                   done();
                 }).catch(function (err) {
                   fail(err instanceof Error ? err : new Error("加密失败"));
@@ -1757,7 +1924,7 @@
             var part = Math.floor(off / chunk);
             sending = true;
             show(off, "发送");
-            pumpRead();
+            if (prefetch) pumpRead();
             postRetry("/api/file/chunk?" + qAuth() + "&id=" + encodeURIComponent(id) + "&i=" + part, body, function (loaded) {
               show(Math.min(file.size, off + (loaded || 0)), "发送");
             }, 2, seq).then(function (res) {
@@ -1819,16 +1986,20 @@
       }
       return begin();
     }
+    function endFileBusy() {
+      fileBusy = false;
+      if (onIos && eventsHeld) releaseEvents();
+    }
     function pumpFiles(seq) {
       if (seq !== sendSeq) return;
       if (!alive) {
-        fileBusy = false;
+        endFileBusy();
         lockPicks(false);
         renderPending();
         return;
       }
       if (!pending.length) {
-        fileBusy = false;
+        endFileBusy();
         lockPicks(false);
         setProgress(false);
         status.textContent = "已发到" + hostWord;
@@ -1836,6 +2007,7 @@
         return;
       }
       fileBusy = true;
+      if (onIos && !eventsHeld) holdEvents();
       lockPicks(true);
       renderPending();
       var job = pending.shift();
@@ -1865,7 +2037,7 @@
           pending.unshift(job);
           currentJob = null;
           if (sendDone > 0) sendDone--;
-          fileBusy = false;
+          endFileBusy();
           lockPicks(false);
           setProgress(false);
           renderPending();
@@ -1878,7 +2050,7 @@
       if (job && pending.indexOf(job) < 0) pending.unshift(job);
       currentJob = null;
       stopAsked = false;
-      fileBusy = false;
+      endFileBusy();
       lockPicks(false);
       setProgress(false);
       renderPending();
@@ -1944,8 +2116,7 @@
       status.textContent = "已加入待发 " + added + " 个。点「发送待发」开始传。";
     }
     function iosNoFolder() {
-      var ua = navigator.userAgent || "";
-      return /iPad|iPhone|iPod/.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+      return onIos;
     }
     function touchPhone() {
       var ua = navigator.userAgent || "";

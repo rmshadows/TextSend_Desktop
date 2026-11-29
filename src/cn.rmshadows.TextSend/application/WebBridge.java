@@ -80,6 +80,8 @@ public final class WebBridge {
     private static String sid;
     private static byte[] ikm;
     private static byte[] aesKey;
+    private static String shortCode;
+    private static long shortCodeAt;
     private static long touched;
     private static boolean tickStarted;
     private static final List<SseClient> clients = new ArrayList<>();
@@ -100,6 +102,19 @@ public final class WebBridge {
     public static boolean hasSession() {
         synchronized (LOCK) {
             return aesKey != null;
+        }
+    }
+
+    /** 设置开着且会话有效时返回 8 位网页短码；否则 null。 */
+    public static String currentShortCode() {
+        if (!UserConfig.isWebShortCodeEnabled()) {
+            return null;
+        }
+        synchronized (LOCK) {
+            if (server == null || aesKey == null || shortCode == null || shortCode.isEmpty()) {
+                return null;
+            }
+            return shortCode;
         }
     }
 
@@ -432,7 +447,13 @@ public final class WebBridge {
             aesKey = key;
             touched = System.currentTimeMillis();
             outbound.clear();
+            renewShortCodeLocked();
         }
+    }
+
+    private static void renewShortCodeLocked() {
+        shortCode = WebShortCode.newCode(RNG);
+        shortCodeAt = System.currentTimeMillis();
     }
 
     private static void tick() {
@@ -445,6 +466,12 @@ public final class WebBridge {
             long now = System.currentTimeMillis();
             if (aesKey != null && clients.isEmpty() && now - touched >= IDLE_MS) {
                 expire = true;
+            } else if (aesKey != null && UserConfig.isWebShortCodeEnabled() && UserConfig.isWebShortCodeRotate()
+                    && shortCode != null) {
+                long period = UserConfig.getWebShortCodeRotateMin() * 60_000L;
+                if (now - shortCodeAt >= period) {
+                    renewShortCodeLocked();
+                }
             }
             copy = new ArrayList<>(clients);
         }
@@ -466,6 +493,8 @@ public final class WebBridge {
         WebBridgeOutbox.shared().discardAll();
         synchronized (LOCK) {
             aesKey = null;
+            shortCode = null;
+            shortCodeAt = 0;
             if (ikm != null) {
                 Arrays.fill(ikm, (byte) 0);
             }
@@ -504,6 +533,8 @@ public final class WebBridge {
                 tls = false;
                 aesKey = null;
                 sid = null;
+                shortCode = null;
+                shortCodeAt = 0;
                 if (ikm != null) {
                     Arrays.fill(ikm, (byte) 0);
                 }
@@ -543,6 +574,8 @@ public final class WebBridge {
                 caCert(ex);
             } else if ("/api/meta".equals(path)) {
                 meta(ex);
+            } else if ("/api/claim".equals(path)) {
+                claim(ex);
             } else if ("/api/send".equals(path)) {
                 send(ex);
             } else if ("/api/file".equals(path)) {
@@ -615,12 +648,18 @@ public final class WebBridge {
             text(ex, 405, "method");
             return;
         }
-        if (!sessionOk(ex)) {
-            text(ex, 401, "session");
-            return;
+        boolean ok = sessionOk(ex);
+        JsonObject o = new JsonObject();
+        o.addProperty("v", 1);
+        o.addProperty("host", "电脑");
+        o.addProperty("shortCodeEnabled", UserConfig.isWebShortCodeEnabled() && hasSession());
+        if (ok) {
+            o.addProperty("mode", isTls() ? "C" : "B");
+            o.addProperty("encrypt", true);
+            o.addProperty("pageVersion", "1");
+            o.addProperty("app", TextSendMain.VERSION);
         }
-        byte[] body = ("{\"v\":1,\"mode\":\"B\",\"encrypt\":true,\"pageVersion\":\"1\",\"app\":\""
-                + TextSendMain.VERSION + "\",\"host\":\"电脑\"}").getBytes(StandardCharsets.UTF_8);
+        byte[] body = o.toString().getBytes(StandardCharsets.UTF_8);
         Headers h = ex.getResponseHeaders();
         h.set("Content-Type", "application/json; charset=utf-8");
         h.set("Cache-Control", "no-store");
@@ -629,6 +668,83 @@ public final class WebBridge {
         try (OutputStream os = ex.getResponseBody()) {
             os.write(body);
         }
+    }
+
+    /** 用网页短码换完整会话链接。明文 JSON，不能走 seal。 */
+    private static void claim(HttpExchange ex) throws IOException {
+        if (!"POST".equals(ex.getRequestMethod())) {
+            text(ex, 405, "method");
+            return;
+        }
+        if (!UserConfig.isWebShortCodeEnabled()) {
+            text(ex, 404, "disabled");
+            return;
+        }
+        String host = remoteHost(ex);
+        byte[] raw;
+        try (InputStream in = ex.getRequestBody()) {
+            raw = in.readNBytes(512);
+        }
+        String code = "";
+        try {
+            JsonObject obj = JsonParser.parseString(new String(raw, StandardCharsets.UTF_8)).getAsJsonObject();
+            if (obj.has("code")) {
+                code = obj.get("code").getAsString().trim();
+            }
+        } catch (RuntimeException e) {
+            text(ex, 400, "json");
+            return;
+        }
+        boolean match;
+        synchronized (LOCK) {
+            if (server == null || aesKey == null || shortCode == null) {
+                text(ex, 503, "nosession");
+                return;
+            }
+            match = WebShortCode.looksCode(code) && shortCode.equals(code);
+        }
+        if (!match) {
+            if (WebShortCode.noteFailAndMaybeBlacklist(host)) {
+                text(ex, 403, "blocked");
+                return;
+            }
+            text(ex, 401, "code");
+            return;
+        }
+        String url = pageUrlFromHostHeader(ex);
+        if (url == null) {
+            text(ex, 503, "nosession");
+            return;
+        }
+        WebShortCode.clearFails(host);
+        touch();
+        JsonObject out = new JsonObject();
+        out.addProperty("v", 1);
+        out.addProperty("url", url);
+        byte[] body = out.toString().getBytes(StandardCharsets.UTF_8);
+        Headers h = ex.getResponseHeaders();
+        h.set("Content-Type", "application/json; charset=utf-8");
+        h.set("Cache-Control", "no-store");
+        ex.sendResponseHeaders(200, body.length);
+        try (OutputStream os = ex.getResponseBody()) {
+            os.write(body);
+        }
+    }
+
+    private static String pageUrlFromHostHeader(HttpExchange ex) {
+        String host = null;
+        String hdr = ex.getRequestHeaders().getFirst("Host");
+        if (hdr != null && !hdr.isBlank()) {
+            String h = hdr.trim();
+            if (h.startsWith("[")) {
+                int end = h.indexOf(']');
+                host = end > 0 ? h.substring(1, end) : h;
+            } else {
+                int colon = h.lastIndexOf(':');
+                host = colon > 0 ? h.substring(0, colon) : h;
+            }
+        }
+        return pageUrl(host);
     }
 
     private static void send(HttpExchange ex) throws IOException {

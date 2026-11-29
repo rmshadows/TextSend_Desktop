@@ -64,6 +64,12 @@ public final class UserConfig {
     private static final LinkedHashSet<String> authBlacklist = new LinkedHashSet<>();
     /** 兼容模式黑名单 IP（持久化）。不管 App。 */
     private static final LinkedHashSet<String> webBlacklist = new LinkedHashSet<>();
+    /** 允许浏览器只开 IP:端口，用网页短码换会话。默认关。 */
+    private static boolean webShortCodeEnabled = false;
+    /** 周期更换网页短码（不踢已进页会话）。默认关。 */
+    private static boolean webShortCodeRotate = false;
+    /** 短码更换间隔（分钟），1–5，默认 3。 */
+    private static int webShortCodeRotateMin = 3;
     private static String clientHost = "";
     private static int clientPort = 54300;
     private static String clientPin = "";
@@ -177,6 +183,9 @@ public final class UserConfig {
             authBlacklist.addAll(parseBlacklist(p.getProperty("authBlacklist", "")));
             webBlacklist.clear();
             webBlacklist.addAll(parseBlacklist(p.getProperty("webBlacklist", "")));
+            webShortCodeEnabled = Boolean.parseBoolean(p.getProperty("webShortCodeEnabled", "false"));
+            webShortCodeRotate = Boolean.parseBoolean(p.getProperty("webShortCodeRotate", "false"));
+            webShortCodeRotateMin = parseBoundedInt(p.getProperty("webShortCodeRotateMin", "3"), 3, 1, 5);
             clientHost = p.getProperty("clientHost", "").trim();
             clientPort = parsePort(54300, p.getProperty("clientPort", "54300"));
             clientPin = p.getProperty("clientPin", "").trim();
@@ -219,6 +228,9 @@ public final class UserConfig {
             p.setProperty("authCooldownSec", Integer.toString(authCooldownSec));
             p.setProperty("authBlacklist", String.join(",", authBlacklist));
             p.setProperty("webBlacklist", String.join(",", webBlacklist));
+            p.setProperty("webShortCodeEnabled", Boolean.toString(webShortCodeEnabled));
+            p.setProperty("webShortCodeRotate", Boolean.toString(webShortCodeRotate));
+            p.setProperty("webShortCodeRotateMin", Integer.toString(webShortCodeRotateMin));
             p.setProperty("clientHost", clientHost == null ? "" : clientHost);
             p.setProperty("clientPort", Integer.toString(clientPort));
             p.setProperty("clientPin", clientPin == null ? "" : clientPin);
@@ -287,6 +299,9 @@ public final class UserConfig {
         authCooldownSec = 10;
         authBlacklist.clear();
         webBlacklist.clear();
+        webShortCodeEnabled = false;
+        webShortCodeRotate = false;
+        webShortCodeRotateMin = 3;
         clientHost = "";
         clientPort = 54300;
         clientPin = "";
@@ -642,6 +657,46 @@ public final class UserConfig {
         webBlacklist.clear();
         webBlacklist.addAll(next);
         save();
+    }
+
+    public static boolean isWebShortCodeEnabled() {
+        return webShortCodeEnabled;
+    }
+
+    public static void setWebShortCodeEnabled(boolean v) {
+        if (webShortCodeEnabled == v) {
+            return;
+        }
+        webShortCodeEnabled = v;
+        save();
+    }
+
+    public static boolean isWebShortCodeRotate() {
+        return webShortCodeRotate;
+    }
+
+    public static void setWebShortCodeRotate(boolean v) {
+        if (webShortCodeRotate == v) {
+            return;
+        }
+        webShortCodeRotate = v;
+        save();
+    }
+
+    public static int getWebShortCodeRotateMin() {
+        return webShortCodeRotateMin >= 1 && webShortCodeRotateMin <= 5 ? webShortCodeRotateMin : 3;
+    }
+
+    public static boolean setWebShortCodeRotateMin(int min) {
+        if (min < 1 || min > 5) {
+            return false;
+        }
+        if (webShortCodeRotateMin == min) {
+            return true;
+        }
+        webShortCodeRotateMin = min;
+        save();
+        return true;
     }
 
     private static int parseMaxClients(String raw) {
