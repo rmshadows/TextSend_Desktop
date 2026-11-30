@@ -28,6 +28,8 @@ public final class UserConfig {
     private static final Path FILE = resolveConfigFile();
 
     private static float uiScale = 1.0f;
+    /** 界面主题：default（经典）/ modern（现代）。默认 modern；置顶小窗不吃现代主题。 */
+    private static String uiTheme = "modern";
     private static int listenPort = 54300;
     /** 网页桥端口（A/B 共用；同时只开一档）。和 v1 的 54300 分开。 */
     private static int webBridgePort = 54301;
@@ -68,8 +70,19 @@ public final class UserConfig {
     private static boolean webShortCodeEnabled = false;
     /** 周期更换网页短码（不踢已进页会话）。默认关。 */
     private static boolean webShortCodeRotate = false;
-    /** 短码更换间隔（分钟），1–5，默认 3。 */
-    private static int webShortCodeRotateMin = 3;
+    /** 短码更换间隔（秒），30–600，默认 180。 */
+    private static int webShortCodeRotateSec = 180;
+    /**
+     * 兼容模式二维码经自建 HTTPS 跳转页打开（绕开 iOS 相机对 http:// 的手输）。
+     * 默认关；需自备静态页，见仓库 web-bounce/。
+     */
+    private static boolean webBounceEnabled = false;
+    /** 跳转页基址，须 https://…，例如 https://xxx.pages.dev/r.html */
+    private static String webBounceBase = "";
+    /** 服务端运行中周期更换 App PIN/二维码（不踢已连接）。默认关；与固定 PIN 互斥。 */
+    private static boolean appPinRotate = false;
+    /** App PIN 更换间隔（秒），30–600，默认 30。 */
+    private static int appPinRotateSec = 30;
     private static String clientHost = "";
     private static int clientPort = 54300;
     private static String clientPin = "";
@@ -142,6 +155,7 @@ public final class UserConfig {
         try (InputStream in = Files.newInputStream(FILE)) {
             p.load(in);
             uiScale = parseScale(p.getProperty("uiScale", "1.0"));
+            uiTheme = normalizeUiTheme(p.getProperty("uiTheme", "modern"));
             listenPort = Integer.parseInt(p.getProperty("listenPort", "54300"));
             webBridgePort = parsePort(54301, p.getProperty("webBridgePort", "54301"));
             webBridgeASkipWarn = Boolean.parseBoolean(p.getProperty("webBridgeASkipWarn", "false"));
@@ -185,7 +199,28 @@ public final class UserConfig {
             webBlacklist.addAll(parseBlacklist(p.getProperty("webBlacklist", "")));
             webShortCodeEnabled = Boolean.parseBoolean(p.getProperty("webShortCodeEnabled", "false"));
             webShortCodeRotate = Boolean.parseBoolean(p.getProperty("webShortCodeRotate", "false"));
-            webShortCodeRotateMin = parseBoundedInt(p.getProperty("webShortCodeRotateMin", "3"), 3, 1, 5);
+            String shortSecRaw = p.getProperty("webShortCodeRotateSec");
+            if (shortSecRaw != null && !shortSecRaw.isBlank()) {
+                webShortCodeRotateSec = parseBoundedInt(shortSecRaw, 180, 30, 600);
+            } else {
+                // 旧版按分钟存 webShortCodeRotateMin，迁成秒
+                int oldMin = parseBoundedInt(p.getProperty("webShortCodeRotateMin", "3"), 3, 1, 5);
+                webShortCodeRotateSec = parseBoundedInt(Integer.toString(oldMin * 60), 180, 30, 600);
+            }
+            webBounceEnabled = Boolean.parseBoolean(p.getProperty("webBounceEnabled", "false"));
+            webBounceBase = normalizeBounceBase(p.getProperty("webBounceBase", ""));
+            appPinRotate = Boolean.parseBoolean(p.getProperty("appPinRotate", "false"));
+            String secRaw = p.getProperty("appPinRotateSec");
+            if (secRaw != null && !secRaw.isBlank()) {
+                appPinRotateSec = parseBoundedInt(secRaw, 30, 30, 600);
+            } else {
+                // 旧版按分钟存 appPinRotateMin，迁成秒
+                int oldMin = parseBoundedInt(p.getProperty("appPinRotateMin", "3"), 3, 1, 5);
+                appPinRotateSec = parseBoundedInt(Integer.toString(oldMin * 60), 30, 30, 600);
+            }
+            if (customPinEnabled) {
+                appPinRotate = false;
+            }
             clientHost = p.getProperty("clientHost", "").trim();
             clientPort = parsePort(54300, p.getProperty("clientPort", "54300"));
             clientPin = p.getProperty("clientPin", "").trim();
@@ -205,6 +240,7 @@ public final class UserConfig {
             }
             Properties p = new Properties();
             p.setProperty("uiScale", Float.toString(uiScale));
+            p.setProperty("uiTheme", uiTheme);
             p.setProperty("listenPort", Integer.toString(listenPort));
             p.setProperty("webBridgePort", Integer.toString(webBridgePort));
             p.setProperty("webBridgeASkipWarn", Boolean.toString(webBridgeASkipWarn));
@@ -230,7 +266,11 @@ public final class UserConfig {
             p.setProperty("webBlacklist", String.join(",", webBlacklist));
             p.setProperty("webShortCodeEnabled", Boolean.toString(webShortCodeEnabled));
             p.setProperty("webShortCodeRotate", Boolean.toString(webShortCodeRotate));
-            p.setProperty("webShortCodeRotateMin", Integer.toString(webShortCodeRotateMin));
+            p.setProperty("webShortCodeRotateSec", Integer.toString(webShortCodeRotateSec));
+            p.setProperty("webBounceEnabled", Boolean.toString(webBounceEnabled));
+            p.setProperty("webBounceBase", webBounceBase == null ? "" : webBounceBase);
+            p.setProperty("appPinRotate", Boolean.toString(appPinRotate));
+            p.setProperty("appPinRotateSec", Integer.toString(appPinRotateSec));
             p.setProperty("clientHost", clientHost == null ? "" : clientHost);
             p.setProperty("clientPort", Integer.toString(clientPort));
             p.setProperty("clientPin", clientPin == null ? "" : clientPin);
@@ -276,6 +316,7 @@ public final class UserConfig {
     public static void resetToDefaults() {
         boolean wasDiscover = lanDiscover;
         uiScale = 1.0f;
+        uiTheme = "modern";
         listenPort = 54300;
         webBridgePort = 54301;
         webBridgeASkipWarn = false;
@@ -301,7 +342,11 @@ public final class UserConfig {
         webBlacklist.clear();
         webShortCodeEnabled = false;
         webShortCodeRotate = false;
-        webShortCodeRotateMin = 3;
+        webShortCodeRotateSec = 180;
+        webBounceEnabled = false;
+        webBounceBase = "";
+        appPinRotate = false;
+        appPinRotateSec = 30;
         clientHost = "";
         clientPort = 54300;
         clientPin = "";
@@ -313,6 +358,32 @@ public final class UserConfig {
 
     public static float getUiScale() {
         return uiScale;
+    }
+
+    /** 主界面主题：modern 或 default。未知值当 modern。 */
+    public static String getUiTheme() {
+        return normalizeUiTheme(uiTheme);
+    }
+
+    public static boolean isModernTheme() {
+        return "modern".equals(getUiTheme());
+    }
+
+    public static void setUiTheme(String theme) {
+        String next = normalizeUiTheme(theme);
+        if (next.equals(uiTheme)) {
+            return;
+        }
+        uiTheme = next;
+        save();
+    }
+
+    /** 只有显式 default 才是经典，其余（含空）都是现代。 */
+    private static String normalizeUiTheme(String raw) {
+        if (raw != null && "default".equalsIgnoreCase(raw.trim())) {
+            return "default";
+        }
+        return "modern";
     }
 
     public static void setUiScale(float scale) {
@@ -399,7 +470,13 @@ public final class UserConfig {
     }
 
     public static void setCustomPinEnabled(boolean v) {
+        if (customPinEnabled == v) {
+            return;
+        }
         customPinEnabled = v;
+        if (v) {
+            appPinRotate = false;
+        }
         save();
     }
 
@@ -683,18 +760,98 @@ public final class UserConfig {
         save();
     }
 
-    public static int getWebShortCodeRotateMin() {
-        return webShortCodeRotateMin >= 1 && webShortCodeRotateMin <= 5 ? webShortCodeRotateMin : 3;
+    public static int getWebShortCodeRotateSec() {
+        return webShortCodeRotateSec >= 30 && webShortCodeRotateSec <= 600 ? webShortCodeRotateSec : 180;
     }
 
-    public static boolean setWebShortCodeRotateMin(int min) {
-        if (min < 1 || min > 5) {
+    public static boolean setWebShortCodeRotateSec(int sec) {
+        if (sec < 30 || sec > 600) {
             return false;
         }
-        if (webShortCodeRotateMin == min) {
+        if (webShortCodeRotateSec == sec) {
             return true;
         }
-        webShortCodeRotateMin = min;
+        webShortCodeRotateSec = sec;
+        save();
+        return true;
+    }
+
+    public static boolean isWebBounceEnabled() {
+        return webBounceEnabled;
+    }
+
+    public static void setWebBounceEnabled(boolean v) {
+        if (webBounceEnabled == v) {
+            return;
+        }
+        webBounceEnabled = v;
+        save();
+    }
+
+    public static String getWebBounceBase() {
+        return webBounceBase == null ? "" : webBounceBase;
+    }
+
+    /**
+     * 写入跳转基址。空串表示清空。非空时须为 https://…；非法返回 false 且不改动。
+     */
+    public static boolean setWebBounceBase(String raw) {
+        String next = normalizeBounceBase(raw);
+        if (next.isEmpty()) {
+            if (webBounceBase.isEmpty()) {
+                return true;
+            }
+            webBounceBase = "";
+            save();
+            return true;
+        }
+        if (WebBounce.validateBase(next) != null) {
+            return false;
+        }
+        if (next.equals(webBounceBase)) {
+            return true;
+        }
+        webBounceBase = next;
+        save();
+        return true;
+    }
+
+    static String normalizeBounceBase(String raw) {
+        if (raw == null) {
+            return "";
+        }
+        String s = raw.trim();
+        while (s.endsWith("?") || s.endsWith("&") || s.endsWith("#")) {
+            s = s.substring(0, s.length() - 1).trim();
+        }
+        return s;
+    }
+
+    public static boolean isAppPinRotate() {
+        return appPinRotate && !customPinEnabled;
+    }
+
+    public static void setAppPinRotate(boolean v) {
+        boolean next = v && !customPinEnabled;
+        if (appPinRotate == next) {
+            return;
+        }
+        appPinRotate = next;
+        save();
+    }
+
+    public static int getAppPinRotateSec() {
+        return appPinRotateSec >= 30 && appPinRotateSec <= 600 ? appPinRotateSec : 30;
+    }
+
+    public static boolean setAppPinRotateSec(int sec) {
+        if (sec < 30 || sec > 600) {
+            return false;
+        }
+        if (appPinRotateSec == sec) {
+            return true;
+        }
+        appPinRotateSec = sec;
         save();
         return true;
     }

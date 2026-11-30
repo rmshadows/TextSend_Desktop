@@ -19,11 +19,20 @@ public final class PairingMaterial {
     public static PairingMaterial generate() {
         byte[] psk = new byte[Protocol.PSK_LEN];
         RNG.nextBytes(psk);
+        return new PairingMaterial(psk, randomPin());
+    }
+
+    /** 只换 PIN，保留 PSK（长密钥 / 扫码链接不变）。 */
+    public PairingMaterial withRotatedPin() {
+        return new PairingMaterial(java.util.Arrays.copyOf(psk, psk.length), randomPin());
+    }
+
+    private static String randomPin() {
         char[] digits = new char[Protocol.PIN_LEN];
         for (int i = 0; i < Protocol.PIN_LEN; i++) {
             digits[i] = (char) ('0' + RNG.nextInt(10));
         }
-        return new PairingMaterial(psk, new String(digits));
+        return new String(digits);
     }
 
     public static boolean isValidPin(String pin) {

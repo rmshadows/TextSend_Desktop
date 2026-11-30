@@ -103,6 +103,21 @@ public final class WebBridgeA {
         }
     }
 
+    /** 短码周期更换剩余秒；未启用或不可用时 -1。 */
+    public static long shortCodeRemainSec() {
+        if (!UserConfig.isWebShortCodeEnabled() || !UserConfig.isWebShortCodeRotate()) {
+            return -1;
+        }
+        synchronized (LOCK) {
+            if (server == null || token == null || shortCode == null || shortCodeAt <= 0) {
+                return -1;
+            }
+            long period = Math.max(30_000L, UserConfig.getWebShortCodeRotateSec() * 1000L);
+            long left = (shortCodeAt + period - System.currentTimeMillis() + 999) / 1000L;
+            return Math.max(0, left);
+        }
+    }
+
     public static int port() {
         synchronized (LOCK) {
             return boundPort;
@@ -379,6 +394,22 @@ public final class WebBridgeA {
         shortCodeAt = System.currentTimeMillis();
     }
 
+    /** 到期即换短码（供 1 秒 UI 计时器调用，避免卡在 0s 等到 ping）。 */
+    public static void maybeRotateShortCode() {
+        synchronized (LOCK) {
+            if (server == null || token == null || shortCode == null) {
+                return;
+            }
+            if (!UserConfig.isWebShortCodeEnabled() || !UserConfig.isWebShortCodeRotate()) {
+                return;
+            }
+            long period = Math.max(30_000L, UserConfig.getWebShortCodeRotateSec() * 1000L);
+            if (System.currentTimeMillis() - shortCodeAt >= period) {
+                renewShortCodeLocked();
+            }
+        }
+    }
+
     private static void tick() {
         List<SseClient> copy;
         boolean expire = false;
@@ -391,7 +422,7 @@ public final class WebBridgeA {
                 expire = true;
             } else if (token != null && UserConfig.isWebShortCodeEnabled() && UserConfig.isWebShortCodeRotate()
                     && shortCode != null) {
-                long period = UserConfig.getWebShortCodeRotateMin() * 60_000L;
+                long period = Math.max(30_000L, UserConfig.getWebShortCodeRotateSec() * 1000L);
                 if (now - shortCodeAt >= period) {
                     renewShortCodeLocked();
                 }

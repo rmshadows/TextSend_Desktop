@@ -13,6 +13,7 @@ import utils.QR_Util;
 
 import javax.imageio.ImageIO;
 import javax.swing.*;
+import javax.swing.border.AbstractBorder;
 import javax.swing.border.EmptyBorder;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
@@ -81,7 +82,7 @@ import static java.util.concurrent.TimeUnit.SECONDS;
  * 置顶 = 紧凑小窗；非置顶 = 大 UI（单击复制连接串，双击复制 PIN/密钥）。
  */
 public class TextSendMain {
-    public static final String VERSION = "5.0.64";
+    public static final String VERSION = "5.0.77";
 
     @Deprecated public static final String SERVER_ID = "-200";
     @Deprecated public static final String FB_MSG = "cn.rmshadows.TextSend.ServerStatusFeedback";
@@ -89,20 +90,50 @@ public class TextSendMain {
     @Deprecated public static final String AES_TOKEN = "cn.rmshadows.TS_TOKEN";
     @Deprecated public static final byte[] endMarker = "▓⒣".getBytes(java.nio.charset.StandardCharsets.UTF_8);
 
-    /** 简洁浅色主题：深色字 + 浅底 */
-    private static final Color BG = new Color(0xF0F0F0);
-    private static final Color CARD = Color.WHITE;
-    private static final Color TEXT = new Color(0x1A1A1A);
-    private static final Color MUTED = new Color(0x444444);
-    private static final Color BORDER = new Color(0xB0B0B0);
+    /** 简洁浅色主题：深色字 + 浅底（随 uiTheme 切换，非 final） */
+    private static Color BG = new Color(0xF0F0F0);
+    private static Color CARD = Color.WHITE;
+    private static Color TEXT = new Color(0x1A1A1A);
+    private static Color MUTED = new Color(0x444444);
+    private static Color BORDER = new Color(0xB0B0B0);
     /** 探测呼吸灯用（对齐 Android colorPrimary 偏蓝） */
     private static final Color ACCENT = new Color(0x3D7EFF);
+    /** 现代主题色板 */
+    private static final Color SET_BG = new Color(0xF3F4F6);
+    private static final Color SET_LINE = new Color(0xE5E7EB);
+    private static final Color SET_MUTED = new Color(0x6B7280);
+    private static final Color SET_FIELD = new Color(0xF9FAFB);
+    private static final Color SET_TRACK_OFF = new Color(0xD1D5DB);
+
+    /** 大窗 + 现代主题才用圆角自绘；置顶小窗始终系统/Metal 控件。 */
+    private static boolean useModernChrome() {
+        return UserConfig.isModernTheme() && !miniMode;
+    }
+
+    /** 按配置刷新主色；buildUi / 换主题前调用。小窗强制经典色。 */
+    private static void applyThemePalette() {
+        if (useModernChrome()) {
+            BG = SET_BG;
+            CARD = Color.WHITE;
+            TEXT = new Color(0x111827);
+            MUTED = SET_MUTED;
+            BORDER = SET_LINE;
+        } else {
+            BG = new Color(0xF0F0F0);
+            CARD = Color.WHITE;
+            TEXT = new Color(0x1A1A1A);
+            MUTED = new Color(0x444444);
+            BORDER = new Color(0xB0B0B0);
+        }
+    }
 
     private static String serverListenPort = String.valueOf(Protocol.DEFAULT_PORT);
     private static String preferIpAddr;
     private static boolean serverRunning = false;
     public static int maxConnection = 1;
     private static PairingMaterial pairingMaterial;
+    /** 当前 PIN/材料生效时间，用于周期更换。 */
+    private static long pairingMaterialAt;
     private static String lastConnectUri = "";
 
     private static Socket clientSocket;
@@ -378,6 +409,8 @@ public class TextSendMain {
     private static JLabel valueKey;
     private static JLabel hintPin;
     private static JLabel hintKey;
+    /** PIN 周期更换剩余秒，小号不抢眼。 */
+    private static JLabel labelPinCd;
 
     private static Point lastFrameLocation;
     private static Timer startLongPressTimer;
@@ -439,6 +472,7 @@ public class TextSendMain {
         preferIpAddr = listenIp + ":" + serverListenPort;
         SwingUtilities.invokeLater(() -> {
             AppIcons.applyToTaskbar();
+            applyThemePalette();
             applyLookAndFeelForMode();
             buildUi(true);
             installWindowInputHooks();
@@ -466,6 +500,7 @@ public class TextSendMain {
 
     private static void buildUi(boolean server) {
         isServerMode = server;
+        applyThemePalette();
         Point loc = frame != null ? frame.getLocation() : null;
         closeQrDialog();
         if (frame != null) {
@@ -481,7 +516,7 @@ public class TextSendMain {
         fieldPort = new JTextField(serverListenPort, 7);
         styleField(fieldPort);
 
-        toggleMini = new JToggleButton("小窗");
+        toggleMini = makeMainToggle("小窗");
         toggleMini.setSelected(miniMode);
         toggleMini.setToolTipText("置顶小窗");
         toggleMini.addActionListener(e -> setMiniMode(toggleMini.isSelected()));
@@ -490,7 +525,11 @@ public class TextSendMain {
         labelScale.setForeground(TEXT);
         labelScale.setOpaque(true);
         labelScale.setBackground(CARD);
-        labelScale.setBorder(new EmptyBorder(2, 8, 2, 8));
+        labelScale.setBorder(useModernChrome()
+                ? BorderFactory.createCompoundBorder(
+                        new SoftRoundBorder(SET_LINE, UserConfig.s(8)),
+                        new EmptyBorder(2, 8, 2, 8))
+                : new EmptyBorder(2, 8, 2, 8));
         labelScale.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         labelScale.setToolTipText("鼠标放在这里滚轮缩放；Ctrl+滚轮细调 0.1%；双击恢复 100%");
         installScaleWheel(labelScale);
@@ -503,21 +542,21 @@ public class TextSendMain {
             }
         });
 
-        buttonStart = new JButton(server ? "启动" : "连接");
-        buttonRole = new JButton(server ? "客户端" : "服务端");
-        buttonClients = new JButton("在线 0");
+        buttonStart = makeMainButton(server ? "启动" : "连接", true);
+        buttonRole = makeMainButton(server ? "客户端" : "服务端", false);
+        buttonClients = makeMainButton("在线 0", false);
         buttonClients.setToolTipText("待授权与已连接。点开可接受、拒绝、拉黑、踢下线");
         buttonClients.addActionListener(e -> showSessionPopup());
-        buttonSend = new JButton("发送");
-        buttonFile = new JButton("文件");
-        buttonQr = new JButton("二维码");
-        buttonWeb = new JButton(webBridgeAnyRunning() ? "兼容中" : "兼容模式");
+        buttonSend = makeMainButton("发送", true);
+        buttonFile = makeMainButton("文件", false);
+        buttonQr = makeMainButton("二维码", false);
+        buttonWeb = makeMainButton(webBridgeAnyRunning() ? "兼容中" : "兼容模式", false);
         buttonWeb.setToolTipText("给没装 TextSend 的手机用，比如 iPhone 浏览器。A 明文、B 加密、C 证书同一端口，同时只开一档。安卓和电脑客户端仍走原来的二维码。");
         buttonWeb.addActionListener(e -> showWebBridge());
-        buttonHelp = new JButton("帮助");
+        buttonHelp = makeMainButton("帮助", false);
         buttonHelp.setToolTipText("查看操作说明与快捷键");
         buttonHelp.addActionListener(e -> showHelp());
-        buttonSettings = new JButton("设置");
+        buttonSettings = makeMainButton("设置", false);
         buttonSettings.setToolTipText("局域网探测、授权限流/冷却/黑名单等");
         buttonSettings.addActionListener(e -> showSettings());
         buttonRole.setToolTipText("在服务端 / 客户端之间切换（已连接时不可用）");
@@ -533,7 +572,7 @@ public class TextSendMain {
         progressBar = new JProgressBar(0, 1000);
         progressBar.setVisible(false);
         progressBar.setStringPainted(false);
-        buttonCancel = new JButton("取消");
+        buttonCancel = makeMainButton("取消", false);
         buttonCancel.setVisible(false);
         buttonCancel.setToolTipText("取消当前传输");
         buttonCancel.addActionListener(e -> cancelTransfer());
@@ -572,17 +611,24 @@ public class TextSendMain {
         areaMessage.setBorder(new EmptyBorder(UserConfig.s(8), UserConfig.s(8), UserConfig.s(8), UserConfig.s(8)));
         undoMessage = attachUndo(areaMessage);
         scrollMessage = new JScrollPane(areaMessage);
-        scrollMessage.setBorder(BorderFactory.createLineBorder(BORDER));
+        scrollMessage.setBorder(useModernChrome()
+                ? new SoftRoundBorder(SET_LINE, UserConfig.s(10))
+                : BorderFactory.createLineBorder(BORDER));
+        if (useModernChrome()) {
+            areaMessage.setBackground(SET_FIELD);
+        }
 
         valuePin = new JLabel("—");
         valueKey = new JLabel("—");
         hintPin = new JLabel("单击复制 PIN 连接串 · 双击复制 PIN");
         hintKey = new JLabel("单击复制密钥连接串 · 双击复制密钥");
-        cardPin = copyCard("PIN", valuePin, hintPin,
+        labelPinCd = new JLabel(" ");
+        labelPinCd.setVisible(false);
+        cardPin = copyCard("PIN", valuePin, hintPin, labelPinCd,
                 () -> pairingMaterial == null ? null : pairingMaterial.toPinUri(
                         (String) comboIps.getSelectedItem(), getServerListenPort()),
                 () -> pairingMaterial == null ? null : pairingMaterial.pin);
-        cardKey = copyCard("长密钥", valueKey, hintKey,
+        cardKey = copyCard("长密钥", valueKey, hintKey, null,
                 () -> pairingMaterial == null ? null : pairingMaterial.toPskUri(
                         (String) comboIps.getSelectedItem(), getServerListenPort()),
                 () -> pairingMaterial == null ? null : pairingMaterial.pskB64);
@@ -735,7 +781,7 @@ public class TextSendMain {
         }
     }
 
-    private static JPanel copyCard(String title, JLabel value, JLabel hint,
+    private static JPanel copyCard(String title, JLabel value, JLabel hint, JLabel cdExtra,
                                   Supplier<String> linkSupplier, Supplier<String> secretSupplier) {
         JPanel card = new JPanel(new BorderLayout(4, 2));
         card.setBackground(CARD);
@@ -754,10 +800,21 @@ public class TextSendMain {
         hint.setForeground(MUTED);
         hint.setFont(hint.getFont().deriveFont((float) UserConfig.s(10)));
         card.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(BORDER),
+                useModernChrome()
+                        ? new SoftRoundBorder(SET_LINE, UserConfig.s(12))
+                        : BorderFactory.createLineBorder(BORDER),
                 new EmptyBorder(UserConfig.s(6), UserConfig.s(8), UserConfig.s(6), UserConfig.s(8))));
 
-        card.add(t, BorderLayout.NORTH);
+        JPanel north = new JPanel(new BorderLayout(UserConfig.s(6), 0));
+        north.setOpaque(false);
+        north.add(t, BorderLayout.WEST);
+        if (cdExtra != null) {
+            cdExtra.setForeground(MUTED);
+            cdExtra.setFont(cdExtra.getFont().deriveFont((float) UserConfig.s(10)));
+            cdExtra.setHorizontalAlignment(SwingConstants.RIGHT);
+            north.add(cdExtra, BorderLayout.EAST);
+        }
+        card.add(north, BorderLayout.NORTH);
         card.add(value, BorderLayout.CENTER);
         card.add(hint, BorderLayout.SOUTH);
 
@@ -827,11 +884,64 @@ public class TextSendMain {
     }
 
     private static void styleField(JTextField f) {
+        if (useModernChrome()) {
+            softStyleField(f);
+            return;
+        }
         f.setForeground(TEXT);
         f.setBackground(Color.WHITE);
         f.setBorder(BorderFactory.createCompoundBorder(
                 BorderFactory.createLineBorder(BORDER),
                 new EmptyBorder(4, 8, 4, 8)));
+    }
+
+    /** 主界面按钮：大窗现代主题用圆角自绘；小窗/经典用系统按钮。 */
+    private static JButton makeMainButton(String text, boolean primary) {
+        if (useModernChrome()) {
+            return softButton(text, primary);
+        }
+        return new JButton(text);
+    }
+
+    private static JToggleButton makeMainToggle(String text) {
+        if (!useModernChrome()) {
+            return new JToggleButton(text);
+        }
+        JToggleButton b = new JToggleButton(text) {
+            @Override
+            protected void paintComponent(Graphics g) {
+                Graphics2D g2 = (Graphics2D) g.create();
+                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                int arc = UserConfig.s(10);
+                ButtonModel m = getModel();
+                if (isSelected()) {
+                    Color fill = ACCENT;
+                    if (m.isPressed()) {
+                        fill = new Color(0x2F6AE0);
+                    } else if (m.isRollover()) {
+                        fill = new Color(0x5B91FF);
+                    }
+                    g2.setColor(fill);
+                    g2.fillRoundRect(0, 0, getWidth(), getHeight(), arc, arc);
+                } else {
+                    g2.setColor(CARD);
+                    g2.fillRoundRect(0, 0, getWidth(), getHeight(), arc, arc);
+                    g2.setColor(SET_LINE);
+                    g2.drawRoundRect(0, 0, getWidth() - 1, getHeight() - 1, arc, arc);
+                }
+                g2.dispose();
+                super.paintComponent(g);
+            }
+        };
+        b.setOpaque(false);
+        b.setContentAreaFilled(false);
+        b.setBorderPainted(false);
+        b.setFocusPainted(false);
+        b.setForeground(TEXT);
+        b.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        b.setBorder(new EmptyBorder(UserConfig.s(5), UserConfig.s(12), UserConfig.s(5), UserConfig.s(12)));
+        b.addChangeListener(e -> b.setForeground(b.isSelected() ? Color.WHITE : TEXT));
+        return b;
     }
 
     /** 按数字宽度定框。Windows L&F 下 setPreferredSize 像素值常被列宽盖掉，必须同时 setColumns。 */
@@ -1226,7 +1336,7 @@ public class TextSendMain {
                 pinLeft.setOpaque(false);
                 checkCustomPin = new JCheckBox("固定 PIN");
                 checkCustomPin.setOpaque(false);
-                checkCustomPin.setToolTipText("开启后每次启动服务端使用同一 8 位 PIN（默认关，随机生成）");
+                checkCustomPin.setToolTipText("开启后每次启动服务端使用同一 8 位 PIN（默认关，随机生成）。与设置里「App PIN 周期更换」互斥。");
                 fieldCustomPin = new JTextField(UserConfig.getCustomPin(), 10);
                 fieldCustomPin.setFont(fieldCustomPin.getFont().deriveFont((float) UserConfig.s(13)));
                 fieldCustomPin.setToolTipText("8 位数字");
@@ -1260,9 +1370,13 @@ public class TextSendMain {
                         flashStatus("请先输入 8 位数字，再勾选固定 PIN");
                         return;
                     }
+                    boolean hadRotate = UserConfig.isAppPinRotate();
                     UserConfig.setCustomPinEnabled(on);
                     if (on) {
                         persistCustomPin();
+                        if (hadRotate) {
+                            flashStatus("已开固定 PIN，周期更换已关");
+                        }
                     }
                 });
                 fieldCustomPin.addActionListener(e -> persistCustomPin());
@@ -1599,12 +1713,16 @@ public class TextSendMain {
 
     /** 大窗工具栏按钮统一尺寸，切角色不跳动 */
     private static void fixToolbarButton(AbstractButton b, int width) {
-        Dimension d = new Dimension(UserConfig.s(width), UserConfig.s(28));
+        int h = useModernChrome() ? UserConfig.s(32) : UserConfig.s(28);
+        Dimension d = new Dimension(UserConfig.s(width), h);
         b.setPreferredSize(d);
         b.setMinimumSize(d);
         b.setMaximumSize(d);
         b.setMargin(new Insets(2, 4, 2, 4));
         b.setFont(b.getFont().deriveFont((float) UserConfig.s(12)));
+        if (useModernChrome()) {
+            b.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        }
     }
 
     private static String keyHtml(String key) {
@@ -1741,12 +1859,16 @@ public class TextSendMain {
             if (!transferUi && labelStatus != null) {
                 labelStatus.setText(runningStatusText());
             }
+            refreshRotateCountdowns();
         } else {
             buttonStart.setText(clientBusy ? "断开" : "连接");
             buttonRole.setText("服务端");
             buttonQr.setEnabled(false);
             if (!transferUi && labelStatus != null) {
                 labelStatus.setText(runningStatusText());
+            }
+            if (labelPinCd != null) {
+                labelPinCd.setVisible(false);
             }
         }
         if (miniMode) {
@@ -1815,6 +1937,7 @@ public class TextSendMain {
         }
         pairingMaterial = PairingMaterial.forSession(
                 UserConfig.isCustomPinEnabled(), UserConfig.getCustomPin());
+        pairingMaterialAt = System.currentTimeMillis();
         connectedClients = 0;
         String selectedIp = (String) comboIps.getSelectedItem();
         persistListenIp();
@@ -1869,6 +1992,7 @@ public class TextSendMain {
     public static void stopServer() {
         setServerRunning(false);
         pairingMaterial = null;
+        pairingMaterialAt = 0;
         lastConnectUri = "";
         connectedClients = 0;
         inputShowingCount = false;
@@ -2386,8 +2510,8 @@ public class TextSendMain {
         private final java.util.LinkedHashSet<String> items = new java.util.LinkedHashSet<>();
         private String editing;
         private final int rowH = UserConfig.s(28);
-        private final Color line = new Color(0x9A9A9A);
-        private final Color rowLine = new Color(0xD0D0D0);
+        private final Color line = SET_LINE;
+        private final Color rowLine = SET_LINE;
 
         AuthBlacklistEditor(java.util.Collection<String> initial) {
             this(initial, 5);
@@ -2412,7 +2536,7 @@ public class TextSendMain {
             }
 
             JScrollPane scroll = new JScrollPane(rows);
-            scroll.setBorder(BorderFactory.createLineBorder(line));
+            scroll.setBorder(new SoftRoundBorder(line, UserConfig.s(8)));
             scroll.getViewport().setBackground(Color.WHITE);
             scroll.setHorizontalScrollBarPolicy(ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
             scroll.getVerticalScrollBar().setUnitIncrement(rowH);
@@ -2423,10 +2547,10 @@ public class TextSendMain {
             field.setPreferredSize(new Dimension(UserConfig.s(240), rowH));
             field.setMinimumSize(new Dimension(UserConfig.s(120), rowH));
             field.setMaximumSize(new Dimension(Integer.MAX_VALUE, rowH));
-            field.setBackground(Color.WHITE);
+            field.setBackground(SET_FIELD);
             field.setBorder(BorderFactory.createCompoundBorder(
-                    BorderFactory.createLineBorder(line),
-                    new EmptyBorder(UserConfig.s(3), UserConfig.s(8), UserConfig.s(3), UserConfig.s(8))));
+                    new SoftRoundBorder(line, UserConfig.s(8)),
+                    new EmptyBorder(UserConfig.s(4), UserConfig.s(10), UserConfig.s(4), UserConfig.s(10))));
             field.setToolTipText("输入 IPv4/IPv6 后回车添加；点上面条目可改，再回车确认。");
             field.putClientProperty("JTextField.placeholderText", "输入 IP，回车添加");
             field.addActionListener(e -> commitField());
@@ -2440,7 +2564,7 @@ public class TextSendMain {
             });
 
             JLabel tip = new JLabel("点条目编辑，右侧 × 整条删除");
-            tip.setForeground(MUTED);
+            tip.setForeground(SET_MUTED);
             tip.setFont(tip.getFont().deriveFont((float) UserConfig.s(11)));
 
             JPanel south = new JPanel();
@@ -2616,80 +2740,396 @@ public class TextSendMain {
         }
     }
 
+    /** 圆角描边，设置页/软输入框用。 */
+    private static final class SoftRoundBorder extends AbstractBorder {
+        private final Color color;
+        private final int arc;
+
+        SoftRoundBorder(Color color, int arc) {
+            this.color = color;
+            this.arc = arc;
+        }
+
+        @Override
+        public void paintBorder(Component c, Graphics g, int x, int y, int width, int height) {
+            Graphics2D g2 = (Graphics2D) g.create();
+            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            g2.setColor(color);
+            g2.drawRoundRect(x, y, width - 1, height - 1, arc, arc);
+            g2.dispose();
+        }
+
+        @Override
+        public Insets getBorderInsets(Component c) {
+            return new Insets(1, 1, 1, 1);
+        }
+
+        @Override
+        public Insets getBorderInsets(Component c, Insets insets) {
+            insets.set(1, 1, 1, 1);
+            return insets;
+        }
+    }
+
+    /** 现代开关：替代系统复选框的方块感。 */
+    private static final class SoftSwitch extends JToggleButton {
+        SoftSwitch() {
+            setOpaque(false);
+            setFocusPainted(false);
+            setBorderPainted(false);
+            setContentAreaFilled(false);
+            setRolloverEnabled(true);
+            setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+            int w = UserConfig.s(42);
+            int h = UserConfig.s(24);
+            Dimension d = new Dimension(w, h);
+            setPreferredSize(d);
+            setMinimumSize(d);
+            setMaximumSize(d);
+        }
+
+        @Override
+        protected void paintComponent(Graphics g) {
+            Graphics2D g2 = (Graphics2D) g.create();
+            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            int w = getWidth();
+            int h = getHeight();
+            boolean on = isSelected();
+            boolean en = isEnabled();
+            Color track;
+            if (on) {
+                track = en ? ACCENT : new Color(0xA8C4FF);
+            } else {
+                track = en ? SET_TRACK_OFF : SET_LINE;
+            }
+            g2.setColor(track);
+            g2.fillRoundRect(0, 0, w, h, h, h);
+            int pad = Math.max(2, UserConfig.s(3));
+            int thumb = h - pad * 2;
+            int x = on ? w - pad - thumb : pad;
+            g2.setColor(Color.WHITE);
+            g2.fillOval(x, pad, thumb, thumb);
+            g2.dispose();
+        }
+    }
+
+    /** 设置页滑动开关，初始选中由 on 决定。 */
+    private static SoftSwitch softSwitch(boolean on) {
+        SoftSwitch s = new SoftSwitch();
+        s.setSelected(on);
+        return s;
+    }
+
+    /** 圆角按钮。primary 为实心主色（保存），否则白底描边。 */
+    private static JButton softButton(String text, boolean primary) {
+        JButton b = new JButton(text) {
+            @Override
+            protected void paintComponent(Graphics g) {
+                Graphics2D g2 = (Graphics2D) g.create();
+                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                int arc = UserConfig.s(10);
+                ButtonModel m = getModel();
+                if (primary) {
+                    Color fill = ACCENT;
+                    if (!isEnabled()) {
+                        fill = new Color(0xA8C4FF);
+                    } else if (m.isPressed()) {
+                        fill = new Color(0x2F6AE0);
+                    } else if (m.isRollover()) {
+                        fill = new Color(0x5B91FF);
+                    }
+                    g2.setColor(fill);
+                    g2.fillRoundRect(0, 0, getWidth(), getHeight(), arc, arc);
+                } else {
+                    g2.setColor(CARD);
+                    g2.fillRoundRect(0, 0, getWidth(), getHeight(), arc, arc);
+                    g2.setColor(SET_LINE);
+                    g2.drawRoundRect(0, 0, getWidth() - 1, getHeight() - 1, arc, arc);
+                }
+                g2.dispose();
+                super.paintComponent(g);
+            }
+        };
+        b.setOpaque(false);
+        b.setContentAreaFilled(false);
+        b.setBorderPainted(false);
+        b.setFocusPainted(false);
+        b.setForeground(primary ? Color.WHITE : TEXT);
+        b.setFont(b.getFont().deriveFont(Font.BOLD, (float) UserConfig.s(13)));
+        b.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        b.setBorder(new EmptyBorder(UserConfig.s(7), UserConfig.s(16), UserConfig.s(7), UserConfig.s(16)));
+        return b;
+    }
+
+    private static void softStyleField(JTextField f) {
+        f.setForeground(TEXT);
+        f.setBackground(SET_FIELD);
+        f.setCaretColor(TEXT);
+        f.setBorder(BorderFactory.createCompoundBorder(
+                new SoftRoundBorder(SET_LINE, UserConfig.s(8)),
+                new EmptyBorder(UserConfig.s(5), UserConfig.s(10), UserConfig.s(5), UserConfig.s(10))));
+    }
+
+    /** 设置某一页的纵向容器，背景固定为现代浅灰。 */
+    private static StretchWidthPanel newSettingsPage() {
+        StretchWidthPanel p = new StretchWidthPanel();
+        p.setLayout(new BoxLayout(p, BoxLayout.Y_AXIS));
+        p.setOpaque(true);
+        p.setBackground(SET_BG);
+        p.setBorder(new EmptyBorder(UserConfig.s(14), UserConfig.s(14), UserConfig.s(18), UserConfig.s(14)));
+        return p;
+    }
+
+    /** 开关本体不带字，文案和提示先挂在 client property，行布局时再读出。 */
+    private static SoftSwitch settingsToggle(String label, boolean on, String tip) {
+        SoftSwitch s = softSwitch(on);
+        s.putClientProperty("ts.label", label);
+        s.putClientProperty("ts.tip", tip);
+        return s;
+    }
+
+    /** 左文案、右开关。 */
+    private static JComponent settingsToggleRow(JToggleButton t) {
+        if (t instanceof SoftSwitch sw) {
+            Object lab = sw.getClientProperty("ts.label");
+            Object tip = sw.getClientProperty("ts.tip");
+            return switchRow(lab == null ? "" : lab.toString(), sw, tip == null ? null : tip.toString());
+        }
+        return t;
+    }
+
+    private static void settingsAdd(JPanel page, JComponent c, int gapAfter) {
+        c.setAlignmentX(Component.LEFT_ALIGNMENT);
+        Dimension pref = c.getPreferredSize();
+        c.setMaximumSize(new Dimension(Integer.MAX_VALUE, Math.max(pref.height, UserConfig.s(1))));
+        page.add(c);
+        if (gapAfter > 0) {
+            page.add(Box.createVerticalStrut(UserConfig.s(gapAfter)));
+        }
+    }
+
+    /** 标题在外、圆角白卡片在内。 */
+    private static JPanel settingsBlock(String title, JPanel card) {
+        JPanel wrap = new JPanel();
+        wrap.setLayout(new BoxLayout(wrap, BoxLayout.Y_AXIS));
+        wrap.setOpaque(false);
+        JLabel head = new JLabel(title);
+        head.setForeground(SET_MUTED);
+        head.setFont(head.getFont().deriveFont(Font.BOLD, (float) UserConfig.s(11)));
+        head.setBorder(new EmptyBorder(0, UserConfig.s(4), UserConfig.s(6), 0));
+        head.setAlignmentX(Component.LEFT_ALIGNMENT);
+        wrap.add(head);
+        card.setAlignmentX(Component.LEFT_ALIGNMENT);
+        wrap.add(card);
+        return wrap;
+    }
+
+    /** 圆角白底卡片，边线自绘，不用系统方框。 */
+    private static JPanel softCard() {
+        JPanel card = new JPanel() {
+            @Override
+            protected void paintComponent(Graphics g) {
+                Graphics2D g2 = (Graphics2D) g.create();
+                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                int arc = UserConfig.s(14);
+                g2.setColor(CARD);
+                g2.fillRoundRect(0, 0, getWidth(), getHeight(), arc, arc);
+                g2.setColor(SET_LINE);
+                g2.drawRoundRect(0, 0, getWidth() - 1, getHeight() - 1, arc, arc);
+                g2.dispose();
+            }
+        };
+        card.setOpaque(false);
+        card.setLayout(new BoxLayout(card, BoxLayout.Y_AXIS));
+        card.setBorder(new EmptyBorder(UserConfig.s(4), UserConfig.s(12), UserConfig.s(4), UserConfig.s(12)));
+        return card;
+    }
+
+    /** 往卡片里加一行；hairlineAfter 为真时在下面画一条细分隔。 */
+    private static void cardAdd(JPanel card, JComponent row, boolean hairlineAfter) {
+        row.setAlignmentX(Component.LEFT_ALIGNMENT);
+        Dimension pref = row.getPreferredSize();
+        row.setMaximumSize(new Dimension(Integer.MAX_VALUE, Math.max(pref.height, UserConfig.s(1))));
+        card.add(row);
+        if (hairlineAfter) {
+            JComponent line = new JPanel() {
+                {
+                    setOpaque(false);
+                    setAlignmentX(Component.LEFT_ALIGNMENT);
+                }
+
+                @Override
+                public Dimension getPreferredSize() {
+                    return new Dimension(10, 1);
+                }
+
+                @Override
+                public Dimension getMaximumSize() {
+                    return new Dimension(Integer.MAX_VALUE, 1);
+                }
+
+                @Override
+                protected void paintComponent(Graphics g) {
+                    g.setColor(SET_LINE);
+                    int inset = UserConfig.s(2);
+                    g.fillRect(inset, 0, Math.max(0, getWidth() - inset * 2), 1);
+                }
+            };
+            card.add(line);
+        }
+    }
+
+    private static JPanel switchRow(String label, SoftSwitch sw, String tip) {
+        JPanel row = new JPanel(new BorderLayout(UserConfig.s(12), 0));
+        row.setOpaque(false);
+        row.setBorder(new EmptyBorder(UserConfig.s(10), UserConfig.s(2), UserConfig.s(10), UserConfig.s(2)));
+        JLabel lab = new JLabel(label);
+        lab.setForeground(TEXT);
+        lab.setFont(lab.getFont().deriveFont((float) UserConfig.s(13)));
+        if (tip != null && !tip.isBlank()) {
+            row.setToolTipText(tip);
+            lab.setToolTipText(tip);
+            sw.setToolTipText(tip);
+        }
+        row.add(lab, BorderLayout.CENTER);
+        row.add(sw, BorderLayout.EAST);
+        return row;
+    }
+
+    /** 左标签、右输入框，数字框靠右对齐。 */
+    private static JPanel settingsFieldRow(String label, JComponent field) {
+        JPanel row = new JPanel(new BorderLayout(UserConfig.s(12), 0));
+        row.setOpaque(false);
+        row.setBorder(new EmptyBorder(UserConfig.s(8), UserConfig.s(2), UserConfig.s(8), UserConfig.s(2)));
+        JLabel lab = new JLabel(label);
+        lab.setForeground(TEXT);
+        lab.setFont(lab.getFont().deriveFont((float) UserConfig.s(13)));
+        row.add(lab, BorderLayout.WEST);
+        row.add(field, BorderLayout.EAST);
+        return row;
+    }
+
+    private static JPanel settingsGrowRow(String label, JComponent field) {
+        JPanel row = new JPanel(new BorderLayout(UserConfig.s(12), 0));
+        row.setOpaque(false);
+        row.setBorder(new EmptyBorder(UserConfig.s(8), UserConfig.s(2), UserConfig.s(8), UserConfig.s(2)));
+        JLabel lab = new JLabel(label);
+        lab.setForeground(TEXT);
+        lab.setFont(lab.getFont().deriveFont((float) UserConfig.s(13)));
+        row.add(lab, BorderLayout.WEST);
+        row.add(field, BorderLayout.CENTER);
+        return row;
+    }
+
+    private static JPanel settingsNoteRow(String text) {
+        JPanel row = new JPanel(new BorderLayout());
+        row.setOpaque(false);
+        row.setBorder(new EmptyBorder(UserConfig.s(4), UserConfig.s(2), UserConfig.s(10), UserConfig.s(2)));
+        JTextArea note = new JTextArea(text);
+        note.setLineWrap(true);
+        note.setWrapStyleWord(true);
+        note.setEditable(false);
+        note.setOpaque(false);
+        note.setFocusable(false);
+        note.setForeground(SET_MUTED);
+        note.setFont(note.getFont().deriveFont((float) UserConfig.s(11)));
+        note.setBorder(null);
+        row.add(note, BorderLayout.CENTER);
+        return row;
+    }
+
+    private static JToggleButton settingsTabBtn(String text) {
+        JToggleButton b = new JToggleButton(text) {
+            @Override
+            protected void paintComponent(Graphics g) {
+                Graphics2D g2 = (Graphics2D) g.create();
+                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                int arc = UserConfig.s(8);
+                if (isSelected()) {
+                    g2.setColor(CARD);
+                    g2.fillRoundRect(1, 1, getWidth() - 2, getHeight() - 2, arc, arc);
+                }
+                g2.dispose();
+                super.paintComponent(g);
+            }
+        };
+        b.setOpaque(false);
+        b.setContentAreaFilled(false);
+        b.setBorderPainted(false);
+        b.setFocusPainted(false);
+        b.setForeground(TEXT);
+        b.setFont(b.getFont().deriveFont(Font.PLAIN, (float) UserConfig.s(13)));
+        b.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        b.setBorder(new EmptyBorder(UserConfig.s(6), UserConfig.s(16), UserConfig.s(6), UserConfig.s(16)));
+        b.addChangeListener(e -> b.setForeground(b.isSelected() ? TEXT : SET_MUTED));
+        return b;
+    }
+
+    /** 设置页滚动区：不要外边框，滚轮一次约一行。 */
+    private static JScrollPane wrapSettingsPage(JPanel page) {
+        JScrollPane scroll = new JScrollPane(page);
+        scroll.setBorder(BorderFactory.createEmptyBorder());
+        scroll.setOpaque(false);
+        scroll.getViewport().setOpaque(true);
+        scroll.getViewport().setBackground(SET_BG);
+        scroll.setHorizontalScrollBarPolicy(ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
+        scroll.getVerticalScrollBar().setUnitIncrement(UserConfig.s(16));
+        return scroll;
+    }
+
     private static void showSettings() {
-        StretchWidthPanel panel = new StretchWidthPanel();
-        panel.setLayout(new BoxLayout(panel, BoxLayout.Y_AXIS));
-        panel.setBorder(new EmptyBorder(UserConfig.s(10), UserConfig.s(12), UserConfig.s(10), UserConfig.s(12)));
+        // 设置页固定现代 UI；「界面主题」只改主窗口
+        StretchWidthPanel general = newSettingsPage();
+        StretchWidthPanel webPage = newSettingsPage();
 
-        JCheckBox discover = new JCheckBox("局域网探测");
-        discover.setAlignmentX(Component.LEFT_ALIGNMENT);
-        discover.setSelected(UserConfig.isLanDiscover());
-        discover.setToolTipText("默认关。打开后可被发现，并允许客户端请求临时授权接入（须本机点允许）。");
+        JToggleButton themeDefault = settingsTabBtn("经典");
+        JToggleButton themeModern = settingsTabBtn("现代");
+        themeDefault.setToolTipText("主界面系统控件风格。");
+        themeModern.setToolTipText("主界面圆角按钮与柔和配色（置顶小窗除外）。");
+        ButtonGroup themeGroup = new ButtonGroup();
+        themeGroup.add(themeDefault);
+        themeGroup.add(themeModern);
+        themeDefault.setSelected(!UserConfig.isModernTheme());
+        themeModern.setSelected(UserConfig.isModernTheme());
 
-        JCheckBox announce = new JCheckBox("主动广播在线");
-        announce.setAlignmentX(Component.LEFT_ALIGNMENT);
-        announce.setSelected(UserConfig.isLanDiscoverAnnounce());
+        SoftSwitch discover = settingsToggle("局域网探测", UserConfig.isLanDiscover(),
+                "默认关。打开后可被发现，并允许客户端请求临时授权接入（须本机点允许）。");
+        SoftSwitch announce = settingsToggle("主动广播在线", UserConfig.isLanDiscoverAnnounce(),
+                "默认开，大约每 1 秒广播一次。关掉后服务端不主动喊，只在客户端发探测时回复。");
         announce.setEnabled(UserConfig.isLanDiscover());
-        announce.setToolTipText("默认开，大约每 1 秒广播一次。关掉后服务端不主动喊，只在客户端发探测时回复。");
-
-        JCheckBox pause = new JCheckBox("有连接时关闭探测");
-        pause.setAlignmentX(Component.LEFT_ALIGNMENT);
-        pause.setSelected(UserConfig.isLanDiscoverPause());
+        SoftSwitch pause = settingsToggle("有连接时关闭探测", UserConfig.isLanDiscoverPause(),
+                "默认开。已有连接时暂停广播和探测。");
         pause.setEnabled(UserConfig.isLanDiscover());
-        pause.setToolTipText("默认开。已有连接时暂停广播和探测。");
-
-        JCheckBox followPort = new JCheckBox("探测端口跟随连接端口");
-        followPort.setAlignmentX(Component.LEFT_ALIGNMENT);
-        followPort.setSelected(UserConfig.isLanDiscoverPortFollowListen());
+        SoftSwitch followPort = settingsToggle("探测端口跟随连接端口", UserConfig.isLanDiscoverPortFollowListen(),
+                "默认开。开着时探测 UDP 口等于主界面连接端口，输入框禁用；关掉后才能单独填探测端口。");
         followPort.setEnabled(UserConfig.isLanDiscover());
-        followPort.setToolTipText("默认开。开着时探测 UDP 口等于主界面连接端口，输入框禁用；关掉后才能单独填探测端口。");
 
-        JPanel portRow = new JPanel(new FlowLayout(FlowLayout.LEFT, UserConfig.s(6), 0));
-        portRow.setOpaque(false);
-        portRow.setAlignmentX(Component.LEFT_ALIGNMENT);
-        portRow.add(new JLabel("探测端口"));
         JTextField fieldDiscoPort = new JTextField(String.valueOf(UserConfig.getLanDiscoverPort()), 6);
         fieldDiscoPort.setEnabled(UserConfig.isLanDiscover() && !UserConfig.isLanDiscoverPortFollowListen());
+        softStyleField(fieldDiscoPort);
         sizeDigitField(fieldDiscoPort, 6);
-        portRow.add(fieldDiscoPort);
+        JPanel portRow = settingsFieldRow("探测端口", fieldDiscoPort);
 
-        JPanel maxRow = new JPanel(new FlowLayout(FlowLayout.LEFT, UserConfig.s(6), 0));
-        maxRow.setOpaque(false);
-        maxRow.setAlignmentX(Component.LEFT_ALIGNMENT);
-        maxRow.add(new JLabel("中键启动最多客户端"));
         JTextField fieldMaxClients = new JTextField(String.valueOf(UserConfig.getMaxClients()), 4);
         fieldMaxClients.setToolTipText("1–64。左键启动仍为 1 人；中键启动用此上限。下次启动生效。");
+        softStyleField(fieldMaxClients);
         sizeDigitField(fieldMaxClients, 4);
-        maxRow.add(fieldMaxClients);
+        JPanel maxRow = settingsFieldRow("中键最多客户端", fieldMaxClients);
 
-        JCheckBox qrFocusClose = new JCheckBox("弹出窗口失焦即关");
-        qrFocusClose.setAlignmentX(Component.LEFT_ALIGNMENT);
-        qrFocusClose.setSelected(UserConfig.isPopupsCloseOnFocusLost());
-        qrFocusClose.setToolTipText("默认开。点到别处时，二维码、兼容模式、大图、帮助、设置这些窗口会关掉。主窗口不关。设置有改动时会先问是否保存。Esc 仍可关。");
+        SoftSwitch qrFocusClose = settingsToggle("弹出窗口失焦即关", UserConfig.isPopupsCloseOnFocusLost(),
+                "默认开。点到别处时，二维码、兼容模式、大图、帮助、设置这些窗口会关掉。主窗口不关。设置有改动时会先问是否保存。Esc 仍可关。");
+        SoftSwitch exclusive = settingsToggle("兼容模式与 App 互斥", UserConfig.isWebAppExclusive(),
+                "默认关，两个可以同时开。打开后，开网页会停 App 服务，开 App 服务会停网页。");
+        SoftSwitch shortCode = settingsToggle("允许短码进页", UserConfig.isWebShortCodeEnabled(),
+                "默认关。开后浏览器可只打开 IP:网页端口，输入兼容模式对话框里的 8 位网页短码进会话。与 App PIN 无关。");
+        SoftSwitch shortRotate = settingsToggle("网页短码周期更换", UserConfig.isWebShortCodeRotate(),
+                "默认关。开后按下方间隔换短码；已进页的会话不踢。需先开「允许短码进页」。");
 
-        JCheckBox exclusive = new JCheckBox("兼容模式与 App 互斥");
-        exclusive.setAlignmentX(Component.LEFT_ALIGNMENT);
-        exclusive.setSelected(UserConfig.isWebAppExclusive());
-        exclusive.setToolTipText("默认关，两个可以同时开。打开后，开网页会停 App 服务，开 App 服务会停网页。");
-
-        JCheckBox shortCode = new JCheckBox("允许短码进页");
-        shortCode.setAlignmentX(Component.LEFT_ALIGNMENT);
-        shortCode.setSelected(UserConfig.isWebShortCodeEnabled());
-        shortCode.setToolTipText("默认关。开后浏览器可只打开 IP:网页端口，输入兼容模式对话框里的 8 位网页短码进会话。与 App PIN 无关。");
-
-        JCheckBox shortRotate = new JCheckBox("网页短码周期更换");
-        shortRotate.setAlignmentX(Component.LEFT_ALIGNMENT);
-        shortRotate.setSelected(UserConfig.isWebShortCodeRotate());
-        shortRotate.setToolTipText("默认关。开后按下方间隔换短码；已进页的会话不踢。需先开「允许短码进页」。");
-
-        JPanel shortRotRow = new JPanel(new FlowLayout(FlowLayout.LEFT, UserConfig.s(6), 0));
-        shortRotRow.setOpaque(false);
-        shortRotRow.setAlignmentX(Component.LEFT_ALIGNMENT);
-        shortRotRow.add(new JLabel("短码更换间隔（分）"));
-        JTextField fieldShortRot = new JTextField(String.valueOf(UserConfig.getWebShortCodeRotateMin()), 3);
-        fieldShortRot.setToolTipText("1–5，默认 3。仅「网页短码周期更换」开启时生效。");
-        sizeDigitField(fieldShortRot, 3);
-        shortRotRow.add(fieldShortRot);
+        JTextField fieldShortRot = new JTextField(String.valueOf(UserConfig.getWebShortCodeRotateSec()), 4);
+        fieldShortRot.setToolTipText("30–600，默认 180。仅「网页短码周期更换」开启时生效。");
+        softStyleField(fieldShortRot);
+        sizeDigitField(fieldShortRot, 4);
+        JPanel shortRotRow = settingsFieldRow("短码更换间隔（秒）", fieldShortRot);
         Runnable syncShortUi = () -> {
             boolean on = shortCode.isSelected();
             shortRotate.setEnabled(on);
@@ -2699,71 +3139,56 @@ public class TextSendMain {
         shortRotate.addActionListener(e -> syncShortUi.run());
         syncShortUi.run();
 
-        JPanel rateRow = new JPanel(new FlowLayout(FlowLayout.LEFT, UserConfig.s(6), 0));
-        rateRow.setOpaque(false);
-        rateRow.setAlignmentX(Component.LEFT_ALIGNMENT);
-        rateRow.add(new JLabel("授权限流（次/分·IP）"));
+        SoftSwitch webBounce = settingsToggle("扫码经公网跳转", UserConfig.isWebBounceEnabled(),
+                "<html>默认关。开后兼容模式二维码变成你自建的 <b>https://</b> 跳转页，再跳进局域网页面，避免 iOS 相机逼你手输 http://。<br>"
+                        + "须自备静态页（仓库 web-bounce/），打开二维码时手机要能访问该 HTTPS。关闭时仍直接扫局域网链接。</html>");
+        JTextField fieldBounce = new JTextField(UserConfig.getWebBounceBase());
+        fieldBounce.setFont(fieldBounce.getFont().deriveFont((float) UserConfig.s(12)));
+        fieldBounce.setToolTipText("例如 https://你的站点/r.html 。须 https，不要自带 ?参数。");
+        softStyleField(fieldBounce);
+        JPanel bounceRow = settingsGrowRow("跳转页", fieldBounce);
+        Runnable syncBounceUi = () -> fieldBounce.setEnabled(webBounce.isSelected());
+        webBounce.addActionListener(e -> syncBounceUi.run());
+        syncBounceUi.run();
+
+        SoftSwitch pinRotate = settingsToggle("App PIN 周期更换", UserConfig.isAppPinRotate(),
+                "<html>默认关。开后服务运行中按间隔只换 PIN，<b>长密钥/扫码链接不变</b>，已连接不断开。<br>与主界面「固定 PIN」互斥：固定开着时此项禁用。</html>");
+        JTextField fieldPinRot = new JTextField(String.valueOf(UserConfig.getAppPinRotateSec()), 4);
+        fieldPinRot.setToolTipText("30–600，默认 30。仅「App PIN 周期更换」开启时生效。");
+        softStyleField(fieldPinRot);
+        sizeDigitField(fieldPinRot, 4);
+        JPanel pinRotRow = settingsFieldRow("更换间隔（秒）", fieldPinRot);
+        Runnable syncPinRotUi = () -> {
+            boolean fixed = UserConfig.isCustomPinEnabled();
+            if (fixed) {
+                pinRotate.setSelected(false);
+            }
+            pinRotate.setEnabled(!fixed);
+            fieldPinRot.setEnabled(!fixed && pinRotate.isSelected());
+        };
+        pinRotate.addActionListener(e -> {
+            if (pinRotate.isSelected() && UserConfig.isCustomPinEnabled()) {
+                pinRotate.setSelected(false);
+                flashStatus("请先关掉固定 PIN");
+            }
+            syncPinRotUi.run();
+        });
+        syncPinRotUi.run();
+
         JTextField fieldAuthRate = new JTextField(String.valueOf(UserConfig.getAuthRatePerMin()), 4);
         fieldAuthRate.setToolTipText("同一 IP 每分钟最多几条授权请求；超出静默拒绝。1–60，默认 3。");
+        softStyleField(fieldAuthRate);
         sizeDigitField(fieldAuthRate, 4);
-        rateRow.add(fieldAuthRate);
+        JPanel rateRow = settingsFieldRow("限流（次/分·IP）", fieldAuthRate);
 
-        JPanel coolRow = new JPanel(new FlowLayout(FlowLayout.LEFT, UserConfig.s(6), 0));
-        coolRow.setOpaque(false);
-        coolRow.setAlignmentX(Component.LEFT_ALIGNMENT);
-        coolRow.add(new JLabel("拒绝后冷却（秒）"));
         JTextField fieldAuthCool = new JTextField(String.valueOf(UserConfig.getAuthCooldownSec()), 5);
         fieldAuthCool.setToolTipText("点「拒绝」后该 IP 冷却期内静默拒绝。0=不冷却，最大 86400，默认 10。改短对已经在冷却的地址立刻生效。");
+        softStyleField(fieldAuthCool);
         sizeDigitField(fieldAuthCool, 5);
-        coolRow.add(fieldAuthCool);
+        JPanel coolRow = settingsFieldRow("拒绝后冷却（秒）", fieldAuthCool);
 
-        JLabel blTitle = new JLabel("App 黑名单");
-        blTitle.setAlignmentX(Component.LEFT_ALIGNMENT);
-        blTitle.setToolTipText("只拒绝这个地址的 App 授权和连接。兼容模式不受影响。");
         AuthBlacklistEditor blacklistEditor = new AuthBlacklistEditor(UserConfig.getAuthBlacklist(), 3);
-        blacklistEditor.root.setAlignmentX(Component.LEFT_ALIGNMENT);
-
-        JLabel webBlTitle = new JLabel("兼容模式黑名单");
-        webBlTitle.setAlignmentX(Component.LEFT_ALIGNMENT);
-        webBlTitle.setToolTipText("只拒绝这个地址打开网页。App 不受影响。");
         AuthBlacklistEditor webBlacklistEditor = new AuthBlacklistEditor(UserConfig.getWebBlacklist(), 3);
-        webBlacklistEditor.root.setAlignmentX(Component.LEFT_ALIGNMENT);
-
-        JTextArea hint = new JTextArea("平时请扫码。打开探测后：客户端点设备会进「待授权」列表，"
-                + "点开后两边显示同一串核对码，对得上再允许。限流、冷却和两份黑名单防骚扰。"
-                + "App 黑名单只拦 App，兼容模式黑名单只拦网页。"
-                + "「允许短码进页」后，手机可手打 IP:网页端口，再输入兼容窗口里的网页短码。"
-                + "短时间错码会写入兼容模式黑名单。"
-                + "默认「探测端口跟随连接端口」，两边都是主界面那个口（连接 TCP，探测 UDP）。"
-                + "防火墙若只放行 TCP，还要放行同号 UDP。");
-        hint.setLineWrap(true);
-        hint.setWrapStyleWord(true);
-        hint.setEditable(false);
-        hint.setOpaque(false);
-        hint.setFocusable(false);
-        hint.setForeground(MUTED);
-        hint.setFont(hint.getFont().deriveFont((float) UserConfig.s(12)));
-        hint.setAlignmentX(Component.LEFT_ALIGNMENT);
-        hint.setBorder(null);
-        hint.setMinimumSize(new Dimension(UserConfig.s(120), UserConfig.s(48)));
-        panel.addComponentListener(new ComponentAdapter() {
-            @Override
-            public void componentResized(ComponentEvent e) {
-                int w = panel.getWidth() - panel.getInsets().left - panel.getInsets().right;
-                if (w < 80) {
-                    return;
-                }
-                if (hint.isPreferredSizeSet() && hint.getPreferredSize().width == w) {
-                    return;
-                }
-                hint.setPreferredSize(null);
-                hint.setSize(w, Short.MAX_VALUE);
-                int h = Math.max(UserConfig.s(48), hint.getPreferredSize().height);
-                hint.setPreferredSize(new Dimension(w, h));
-                hint.setMaximumSize(new Dimension(Integer.MAX_VALUE, h));
-                panel.revalidate();
-            }
-        });
 
         Runnable syncDiscoPortUi = () -> {
             boolean on = discover.isSelected();
@@ -2779,50 +3204,95 @@ public class TextSendMain {
         discover.addActionListener(e -> syncDiscoPortUi.run());
         followPort.addActionListener(e -> syncDiscoPortUi.run());
 
-        panel.add(discover);
-        panel.add(Box.createVerticalStrut(UserConfig.s(6)));
-        panel.add(announce);
-        panel.add(Box.createVerticalStrut(UserConfig.s(6)));
-        panel.add(pause);
-        panel.add(Box.createVerticalStrut(UserConfig.s(6)));
-        panel.add(followPort);
-        panel.add(Box.createVerticalStrut(UserConfig.s(4)));
-        panel.add(portRow);
-        panel.add(Box.createVerticalStrut(UserConfig.s(10)));
-        panel.add(maxRow);
-        panel.add(Box.createVerticalStrut(UserConfig.s(6)));
-        panel.add(qrFocusClose);
-        panel.add(Box.createVerticalStrut(UserConfig.s(6)));
-        panel.add(exclusive);
-        panel.add(Box.createVerticalStrut(UserConfig.s(6)));
-        panel.add(shortCode);
-        panel.add(Box.createVerticalStrut(UserConfig.s(4)));
-        panel.add(shortRotate);
-        panel.add(Box.createVerticalStrut(UserConfig.s(2)));
-        panel.add(shortRotRow);
-        panel.add(Box.createVerticalStrut(UserConfig.s(10)));
-        panel.add(rateRow);
-        panel.add(Box.createVerticalStrut(UserConfig.s(4)));
-        panel.add(coolRow);
-        panel.add(Box.createVerticalStrut(UserConfig.s(6)));
-        panel.add(blTitle);
-        panel.add(Box.createVerticalStrut(UserConfig.s(4)));
-        panel.add(blacklistEditor.root);
-        panel.add(Box.createVerticalStrut(UserConfig.s(8)));
-        panel.add(webBlTitle);
-        panel.add(Box.createVerticalStrut(UserConfig.s(4)));
-        panel.add(webBlacklistEditor.root);
-        panel.add(Box.createVerticalStrut(UserConfig.s(8)));
-        panel.add(hint);
-        panel.add(Box.createVerticalStrut(UserConfig.s(10)));
-        JButton resetDefaults = new JButton("恢复默认设置");
-        resetDefaults.setAlignmentX(Component.LEFT_ALIGNMENT);
+        JPanel themeSeg = new JPanel(new FlowLayout(FlowLayout.LEFT, UserConfig.s(2), UserConfig.s(2))) {
+            @Override
+            protected void paintComponent(Graphics g) {
+                Graphics2D g2 = (Graphics2D) g.create();
+                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                int arc = UserConfig.s(8);
+                g2.setColor(SET_BG);
+                g2.fillRoundRect(0, 0, getWidth(), getHeight(), arc, arc);
+                g2.dispose();
+            }
+        };
+        themeSeg.setOpaque(false);
+        themeSeg.add(themeDefault);
+        themeSeg.add(themeModern);
+        JPanel themeRow = new JPanel(new BorderLayout(UserConfig.s(10), 0));
+        themeRow.setOpaque(false);
+        themeRow.setBorder(new EmptyBorder(UserConfig.s(6), UserConfig.s(2), UserConfig.s(6), UserConfig.s(2)));
+        JLabel themeLab = new JLabel("主界面主题");
+        themeLab.setForeground(TEXT);
+        themeLab.setFont(themeLab.getFont().deriveFont((float) UserConfig.s(13)));
+        themeRow.add(themeLab, BorderLayout.WEST);
+        themeRow.add(themeSeg, BorderLayout.EAST);
+
+        JPanel themeCard = softCard();
+        cardAdd(themeCard, themeRow, false);
+        settingsAdd(general, settingsBlock("外观", themeCard), 14);
+
+        JPanel discoCard = softCard();
+        cardAdd(discoCard, settingsToggleRow(discover), true);
+        cardAdd(discoCard, settingsToggleRow(announce), true);
+        cardAdd(discoCard, settingsToggleRow(pause), true);
+        cardAdd(discoCard, settingsToggleRow(followPort), true);
+        cardAdd(discoCard, portRow, true);
+        cardAdd(discoCard, settingsNoteRow("默认探测口跟随连接口（TCP / UDP 同号）。防火墙若只放行 TCP，还要放行同号 UDP。"), false);
+
+        JPanel uiCard = softCard();
+        cardAdd(uiCard, maxRow, true);
+        cardAdd(uiCard, settingsToggleRow(qrFocusClose), false);
+
+        JPanel pinCard = softCard();
+        cardAdd(pinCard, settingsToggleRow(pinRotate), true);
+        cardAdd(pinCard, pinRotRow, true);
+        cardAdd(pinCard, settingsNoteRow("与主界面「固定 PIN」互斥；只换 PIN，长密钥与扫码链接不变；已连接不断开。"), false);
+
+        JPanel authCard = softCard();
+        cardAdd(authCard, rateRow, true);
+        cardAdd(authCard, coolRow, true);
+        cardAdd(authCard, settingsNoteRow("只拦 App 授权与连接；兼容模式见另一页。"), true);
+        JPanel blWrap = new JPanel(new BorderLayout());
+        blWrap.setOpaque(false);
+        blWrap.setBorder(new EmptyBorder(UserConfig.s(6), UserConfig.s(2), UserConfig.s(10), UserConfig.s(2)));
+        blWrap.add(blacklistEditor.root, BorderLayout.CENTER);
+        cardAdd(authCard, blWrap, false);
+
+        settingsAdd(general, settingsBlock("局域网探测", discoCard), 14);
+        settingsAdd(general, settingsBlock("界面与连接", uiCard), 14);
+        settingsAdd(general, settingsBlock("App PIN", pinCard), 14);
+        settingsAdd(general, settingsBlock("授权与黑名单", authCard), 16);
+
+        JPanel webGateCard = softCard();
+        cardAdd(webGateCard, settingsToggleRow(exclusive), true);
+        cardAdd(webGateCard, settingsToggleRow(shortCode), true);
+        cardAdd(webGateCard, settingsToggleRow(shortRotate), true);
+        cardAdd(webGateCard, shortRotRow, false);
+
+        JPanel bounceCard = softCard();
+        cardAdd(bounceCard, settingsToggleRow(webBounce), true);
+        cardAdd(bounceCard, bounceRow, true);
+        cardAdd(bounceCard, settingsNoteRow("自建 https 静态页（仓库 web-bounce/）；开后二维码先打开跳转页再进局域网。"), false);
+
+        JPanel webBlCard = softCard();
+        cardAdd(webBlCard, settingsNoteRow("只拦打开网页；App 不受影响。错码过多会自动写入。"), true);
+        JPanel webBlWrap = new JPanel(new BorderLayout());
+        webBlWrap.setOpaque(false);
+        webBlWrap.setBorder(new EmptyBorder(UserConfig.s(6), UserConfig.s(2), UserConfig.s(10), UserConfig.s(2)));
+        webBlWrap.add(webBlacklistEditor.root, BorderLayout.CENTER);
+        cardAdd(webBlCard, webBlWrap, false);
+
+        settingsAdd(webPage, settingsBlock("开关", webGateCard), 14);
+        settingsAdd(webPage, settingsBlock("公网跳转", bounceCard), 14);
+        settingsAdd(webPage, settingsBlock("黑名单", webBlCard), 0);
+
+        JButton resetDefaults = softButton("恢复默认设置", false);
         resetDefaults.setToolTipText("缩放、小窗、监听、固定 PIN、探测和授权都回到默认。正在运行的服务不中断。");
         final boolean[] restored = {false};
         final boolean[] wasMini = {false};
         final float[] oldScale = {1f};
         resetDefaults.addActionListener(e -> {
-            int yes = JOptionPane.showConfirmDialog(panel,
+            int yes = JOptionPane.showConfirmDialog(general,
                     "界面缩放、小窗、监听端口、启动即开服、固定 PIN、记住的连接、探测和授权都会回到默认。\n"
                             + "正在运行的服务不中断，端口下次启动再生效。",
                     "恢复默认设置", JOptionPane.YES_NO_OPTION, JOptionPane.PLAIN_MESSAGE);
@@ -2846,28 +3316,79 @@ public class TextSendMain {
             exclusive.setSelected(false);
             shortCode.setSelected(false);
             shortRotate.setSelected(false);
-            fieldShortRot.setText("3");
+            fieldShortRot.setText("180");
             syncShortUi.run();
+            webBounce.setSelected(false);
+            fieldBounce.setText("");
+            syncBounceUi.run();
+            pinRotate.setSelected(false);
+            fieldPinRot.setText("30");
+            syncPinRotUi.run();
             fieldAuthRate.setText("3");
             fieldAuthCool.setText("10");
             blacklistEditor.clear();
             webBlacklistEditor.clear();
+            themeDefault.setSelected(false);
+            themeModern.setSelected(true);
             restored[0] = true;
         });
-        panel.add(resetDefaults);
+        JPanel resetWrap = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
+        resetWrap.setOpaque(false);
+        resetWrap.setBorder(new EmptyBorder(UserConfig.s(4), UserConfig.s(2), 0, 0));
+        resetWrap.add(resetDefaults);
+        settingsAdd(general, resetWrap, 0);
 
-        JScrollPane settingsScroll = new JScrollPane(panel);
-        settingsScroll.setBorder(BorderFactory.createEmptyBorder());
-        settingsScroll.setHorizontalScrollBarPolicy(ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
-        settingsScroll.setPreferredSize(new Dimension(UserConfig.s(460), UserConfig.s(520)));
-        settingsScroll.getVerticalScrollBar().setUnitIncrement(UserConfig.s(16));
-        String opened = settingsSignature(discover, announce, pause, followPort, fieldDiscoPort,
+        JScrollPane generalScroll = wrapSettingsPage(general);
+        JScrollPane webScroll = wrapSettingsPage(webPage);
+        CardLayout pages = new CardLayout();
+        JPanel pageHost = new JPanel(pages);
+        pageHost.setOpaque(true);
+        pageHost.setBackground(SET_BG);
+        pageHost.add(generalScroll, "一般");
+        pageHost.add(webScroll, "兼容模式");
+
+        JToggleButton tabGeneral = settingsTabBtn("一般");
+        JToggleButton tabWeb = settingsTabBtn("兼容模式");
+        ButtonGroup tabGroup = new ButtonGroup();
+        tabGroup.add(tabGeneral);
+        tabGroup.add(tabWeb);
+        tabGeneral.setSelected(true);
+        tabGeneral.addActionListener(e -> pages.show(pageHost, "一般"));
+        tabWeb.addActionListener(e -> pages.show(pageHost, "兼容模式"));
+
+        JPanel segment = new JPanel(new FlowLayout(FlowLayout.LEFT, UserConfig.s(2), UserConfig.s(2))) {
+            @Override
+            protected void paintComponent(Graphics g) {
+                Graphics2D g2 = (Graphics2D) g.create();
+                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                int arc = UserConfig.s(10);
+                g2.setColor(SET_BG);
+                g2.fillRoundRect(0, 0, getWidth(), getHeight(), arc, arc);
+                g2.dispose();
+            }
+        };
+        segment.setOpaque(false);
+        segment.add(tabGeneral);
+        segment.add(tabWeb);
+
+        JPanel tabBar = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
+        tabBar.setOpaque(true);
+        tabBar.setBackground(CARD);
+        tabBar.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createMatteBorder(0, 0, 1, 0, SET_LINE),
+                new EmptyBorder(UserConfig.s(10), UserConfig.s(14), UserConfig.s(10), UserConfig.s(14))));
+        tabBar.add(segment);
+
+        String opened = settingsSignature(themeModern, discover, announce, pause, followPort, fieldDiscoPort,
                 fieldMaxClients, qrFocusClose, exclusive, shortCode, shortRotate, fieldShortRot,
-                fieldAuthRate, fieldAuthCool, blacklistEditor, webBlacklistEditor);
-        settingsDirty = () -> !opened.equals(settingsSignature(discover, announce, pause, followPort,
+                webBounce, fieldBounce, pinRotate, fieldPinRot, fieldAuthRate, fieldAuthCool,
+                blacklistEditor, webBlacklistEditor);
+        settingsDirty = () -> !opened.equals(settingsSignature(themeModern, discover, announce, pause, followPort,
                 fieldDiscoPort, fieldMaxClients, qrFocusClose, exclusive, shortCode, shortRotate, fieldShortRot,
-                fieldAuthRate, fieldAuthCool, blacklistEditor, webBlacklistEditor));
+                webBounce, fieldBounce, pinRotate, fieldPinRot, fieldAuthRate, fieldAuthCool,
+                blacklistEditor, webBlacklistEditor));
         final boolean[] closed = {false};
+        final boolean[] themeRebuild = {false};
         settingsAfterClose = () -> {
             if (closed[0]) {
                 return;
@@ -2878,15 +3399,60 @@ public class TextSendMain {
             settingsAfterClose = null;
             if (restored[0]) {
                 finishRestoreUi(wasMini[0], oldScale[0]);
+                if (!wasMini[0]) {
+                    Point keepLoc = frame != null ? frame.getLocation() : null;
+                    applyThemePalette();
+                    buildUi(isServerMode);
+                    if (keepLoc != null && frame != null) {
+                        frame.setLocation(keepLoc);
+                    }
+                }
+            } else if (themeRebuild[0]) {
+                Point keepLoc = frame != null ? frame.getLocation() : null;
+                boolean keepMini = miniMode;
+                applyThemePalette();
+                buildUi(isServerMode);
+                if (keepLoc != null && frame != null) {
+                    frame.setLocation(keepLoc);
+                }
+                if (keepMini && !miniMode) {
+                    setMiniMode(true);
+                }
             }
         };
-        JOptionPane pane = new JOptionPane(settingsScroll, JOptionPane.PLAIN_MESSAGE,
-                JOptionPane.OK_CANCEL_OPTION);
+
+        JPanel topBar = new JPanel(new BorderLayout(UserConfig.s(8), 0));
+        topBar.setOpaque(true);
+        topBar.setBackground(CARD);
+        topBar.setBorder(new EmptyBorder(UserConfig.s(10), UserConfig.s(14), UserConfig.s(10), UserConfig.s(14)));
+        JLabel settingsTitle = new JLabel("设置");
+        settingsTitle.setForeground(TEXT);
+        settingsTitle.setFont(settingsTitle.getFont().deriveFont(Font.BOLD, (float) UserConfig.s(16)));
+        JPanel topBtns = new JPanel(new FlowLayout(FlowLayout.RIGHT, UserConfig.s(8), 0));
+        topBtns.setOpaque(false);
+        JButton saveBtn = softButton("保存", true);
+        JButton cancelBtn = softButton("取消", false);
+        topBtns.add(cancelBtn);
+        topBtns.add(saveBtn);
+        topBar.add(settingsTitle, BorderLayout.WEST);
+        topBar.add(topBtns, BorderLayout.EAST);
+
+        JPanel head = new JPanel(new BorderLayout());
+        head.setOpaque(true);
+        head.setBackground(CARD);
+        head.add(topBar, BorderLayout.NORTH);
+        head.add(tabBar, BorderLayout.SOUTH);
+
+        JPanel settingsRoot = new JPanel(new BorderLayout());
+        settingsRoot.setBackground(SET_BG);
+        settingsRoot.add(head, BorderLayout.NORTH);
+        settingsRoot.add(pageHost, BorderLayout.CENTER);
+
         if (settingsDialog != null) {
             settingsDialog.dispose();
         }
-        settingsDialog = pane.createDialog(frame, "设置 · TextSend");
-        settingsDialog.setModalityType(Dialog.ModalityType.MODELESS);
+        settingsDialog = new JDialog(frame, "设置 · TextSend", Dialog.ModalityType.MODELESS);
+        settingsDialog.setContentPane(settingsRoot);
         settingsDialog.setDefaultCloseOperation(WindowConstants.DO_NOTHING_ON_CLOSE);
         settingsDialog.addWindowListener(new WindowAdapter() {
             @Override
@@ -2895,78 +3461,84 @@ public class TextSendMain {
             }
         });
         settingsDialog.setResizable(true);
-        settingsDialog.setMinimumSize(new Dimension(UserConfig.s(380), UserConfig.s(360)));
-        settingsDialog.setSize(new Dimension(UserConfig.s(480), UserConfig.s(640)));
+        settingsDialog.setMinimumSize(new Dimension(UserConfig.s(420), UserConfig.s(400)));
+        settingsDialog.setSize(new Dimension(UserConfig.s(520), UserConfig.s(600)));
         settingsDialog.setLocationRelativeTo(frame);
         settingsHandled = false;
-        settingsApply = () -> saveSettingsFromDialog(discover, announce, pause, followPort, fieldDiscoPort,
-                fieldMaxClients, qrFocusClose, exclusive, shortCode, shortRotate, fieldShortRot,
-                fieldAuthRate, fieldAuthCool, blacklistEditor, webBlacklistEditor, restored[0]);
-        pane.addPropertyChangeListener(JOptionPane.VALUE_PROPERTY, ev -> {
+        settingsApply = () -> {
+            String themeBefore = UserConfig.getUiTheme();
+            boolean ok = saveSettingsFromDialog(themeModern.isSelected(), discover, announce, pause, followPort,
+                    fieldDiscoPort, fieldMaxClients, qrFocusClose, exclusive, shortCode, shortRotate, fieldShortRot,
+                    webBounce, fieldBounce, pinRotate, fieldPinRot, fieldAuthRate, fieldAuthCool,
+                    blacklistEditor, webBlacklistEditor, restored[0]);
+            if (ok && !themeBefore.equals(UserConfig.getUiTheme())) {
+                themeRebuild[0] = true;
+            }
+            return ok;
+        };
+        saveBtn.addActionListener(e -> {
             if (settingsPrompt || settingsHandled) {
                 return;
             }
-            Object v = ev.getNewValue();
-            if (!(v instanceof Integer choice) || choice == JOptionPane.UNINITIALIZED_VALUE) {
+            settingsHandled = true;
+            if (!settingsApply.getAsBoolean()) {
+                settingsHandled = false;
                 return;
             }
-            if (choice == JOptionPane.OK_OPTION) {
-                settingsHandled = true;
-                if (!settingsApply.getAsBoolean()) {
-                    settingsHandled = false;
-                    SwingUtilities.invokeLater(() -> {
-                        pane.setValue(JOptionPane.UNINITIALIZED_VALUE);
-                        if (settingsDialog != null) {
-                            settingsDialog.setVisible(true);
-                            settingsDialog.toFront();
-                        }
-                    });
-                    return;
-                }
-                if (settingsAfterClose != null) {
-                    settingsAfterClose.run();
-                }
-                return;
-            }
-            if (choice == JOptionPane.CANCEL_OPTION) {
-                settingsHandled = true;
-                if (settingsAfterClose != null) {
-                    settingsAfterClose.run();
-                }
-                return;
-            }
-            if (choice == JOptionPane.CLOSED_OPTION) {
-                SwingUtilities.invokeLater(TextSendMain::closeSettingsFromOutside);
+            settingsDialog.setVisible(false);
+            if (settingsAfterClose != null) {
+                settingsAfterClose.run();
             }
         });
+        cancelBtn.addActionListener(e -> {
+            if (settingsPrompt || settingsHandled) {
+                return;
+            }
+            settingsHandled = true;
+            settingsDialog.setVisible(false);
+            if (settingsAfterClose != null) {
+                settingsAfterClose.run();
+            }
+        });
+        settingsDialog.getRootPane().setDefaultButton(saveBtn);
         settingsDialog.setVisible(true);
+        SwingUtilities.invokeLater(() -> {
+            generalScroll.getVerticalScrollBar().setValue(0);
+            generalScroll.getViewport().setViewPosition(new Point(0, 0));
+        });
         return;
     }
 
-    private static String settingsSignature(JCheckBox discover, JCheckBox announce, JCheckBox pause,
-                                            JCheckBox followPort, JTextField fieldDiscoPort,
-                                            JTextField fieldMaxClients, JCheckBox qrFocusClose,
-                                            JCheckBox exclusive, JCheckBox shortCode, JCheckBox shortRotate,
-                                            JTextField fieldShortRot, JTextField fieldAuthRate,
-                                            JTextField fieldAuthCool, AuthBlacklistEditor appList,
-                                            AuthBlacklistEditor webList) {
-        return discover.isSelected() + "\n" + announce.isSelected() + "\n" + pause.isSelected() + "\n"
-                + followPort.isSelected() + "\n" + fieldDiscoPort.getText() + "\n"
+    private static String settingsSignature(JToggleButton themeModern, JToggleButton discover, JToggleButton announce,
+                                            JToggleButton pause, JToggleButton followPort, JTextField fieldDiscoPort,
+                                            JTextField fieldMaxClients, JToggleButton qrFocusClose,
+                                            JToggleButton exclusive, JToggleButton shortCode, JToggleButton shortRotate,
+                                            JTextField fieldShortRot, JToggleButton webBounce, JTextField fieldBounce,
+                                            JToggleButton pinRotate, JTextField fieldPinRot,
+                                            JTextField fieldAuthRate, JTextField fieldAuthCool,
+                                            AuthBlacklistEditor appList, AuthBlacklistEditor webList) {
+        return themeModern.isSelected() + "\n" + discover.isSelected() + "\n" + announce.isSelected() + "\n"
+                + pause.isSelected() + "\n" + followPort.isSelected() + "\n" + fieldDiscoPort.getText() + "\n"
                 + fieldMaxClients.getText() + "\n" + qrFocusClose.isSelected() + "\n"
                 + exclusive.isSelected() + "\n" + shortCode.isSelected() + "\n" + shortRotate.isSelected() + "\n"
-                + fieldShortRot.getText() + "\n" + fieldAuthRate.getText() + "\n"
-                + fieldAuthCool.getText() + "\n" + appList.text() + "\n" + appList.pending() + "\n"
-                + webList.text() + "\n" + webList.pending();
+                + fieldShortRot.getText() + "\n" + webBounce.isSelected() + "\n" + fieldBounce.getText() + "\n"
+                + pinRotate.isSelected() + "\n" + fieldPinRot.getText() + "\n"
+                + fieldAuthRate.getText() + "\n" + fieldAuthCool.getText() + "\n" + appList.text() + "\n"
+                + appList.pending() + "\n" + webList.text() + "\n" + webList.pending();
     }
 
     /** 把设置窗口里的值写入配置。校验失败时返回 false，窗口留着。 */
-    private static boolean saveSettingsFromDialog(JCheckBox discover, JCheckBox announce, JCheckBox pause,
-                                                  JCheckBox followPort, JTextField fieldDiscoPort,
-                                                  JTextField fieldMaxClients, JCheckBox qrFocusClose,
-                                                  JCheckBox exclusive, JCheckBox shortCode, JCheckBox shortRotate,
-                                                  JTextField fieldShortRot, JTextField fieldAuthRate,
+    private static boolean saveSettingsFromDialog(boolean wantModern, JToggleButton discover, JToggleButton announce,
+                                                  JToggleButton pause, JToggleButton followPort,
+                                                  JTextField fieldDiscoPort, JTextField fieldMaxClients,
+                                                  JToggleButton qrFocusClose, JToggleButton exclusive,
+                                                  JToggleButton shortCode, JToggleButton shortRotate,
+                                                  JTextField fieldShortRot, JToggleButton webBounce,
+                                                  JTextField fieldBounce, JToggleButton pinRotate,
+                                                  JTextField fieldPinRot, JTextField fieldAuthRate,
                                                   JTextField fieldAuthCool, AuthBlacklistEditor blacklistEditor,
                                                   AuthBlacklistEditor webBlacklistEditor, boolean restored) {
+        UserConfig.setUiTheme(wantModern ? "modern" : "default");
         boolean follow = followPort.isSelected();
         UserConfig.setLanDiscoverPortFollowListen(follow);
         if (!follow) {
@@ -3019,15 +3591,56 @@ public class TextSendMain {
         try {
             shortRotN = Integer.parseInt(fieldShortRot.getText().trim());
         } catch (Exception ex) {
-            flashStatus("短码更换间隔须为 1–5 分钟");
+            flashStatus("短码更换间隔须为 30–600 秒");
             return false;
         }
-        if (!UserConfig.setWebShortCodeRotateMin(shortRotN)) {
-            flashStatus("短码更换间隔须为 1–5 分钟");
+        if (!UserConfig.setWebShortCodeRotateSec(shortRotN)) {
+            flashStatus("短码更换间隔须为 30–600 秒");
             return false;
         }
         UserConfig.setWebShortCodeEnabled(shortCode.isSelected());
         UserConfig.setWebShortCodeRotate(shortCode.isSelected() && shortRotate.isSelected());
+        boolean bounceOn = webBounce.isSelected();
+        String bounceBase = fieldBounce.getText() == null ? "" : fieldBounce.getText().trim();
+        if (bounceOn) {
+            String why = WebBounce.validateBase(UserConfig.normalizeBounceBase(bounceBase));
+            if (why != null) {
+                flashStatus(why);
+                return false;
+            }
+        } else if (!bounceBase.isEmpty()) {
+            // 关着也可先存基址；非法则清空并提示
+            if (WebBounce.validateBase(UserConfig.normalizeBounceBase(bounceBase)) != null) {
+                flashStatus("跳转页地址无效，已清空");
+                bounceBase = "";
+            }
+        }
+        if (!UserConfig.setWebBounceBase(bounceBase)) {
+            flashStatus("跳转页地址无效");
+            return false;
+        }
+        UserConfig.setWebBounceEnabled(bounceOn);
+        int pinRotN;
+        try {
+            pinRotN = Integer.parseInt(fieldPinRot.getText().trim());
+        } catch (Exception ex) {
+            flashStatus("PIN 更换间隔须为 30–600 秒");
+            return false;
+        }
+        if (!UserConfig.setAppPinRotateSec(pinRotN)) {
+            flashStatus("PIN 更换间隔须为 30–600 秒");
+            return false;
+        }
+        if (pinRotate.isSelected() && UserConfig.isCustomPinEnabled()) {
+            flashStatus("固定 PIN 开着时不能开周期更换");
+            return false;
+        }
+        UserConfig.setAppPinRotate(pinRotate.isSelected());
+        if (UserConfig.isAppPinRotate() && isServerRunning()) {
+            // 保存后从现在起重新计时，避免立刻连换
+            pairingMaterialAt = System.currentTimeMillis();
+            refreshRotateCountdowns();
+        }
         blacklistEditor.commitField();
         UserConfig.setAuthBlacklistText(blacklistEditor.text());
         webBlacklistEditor.commitField();
@@ -3048,6 +3661,7 @@ public class TextSendMain {
         refreshLanPeers();
         refreshAuthPending();
         applyActionTooltips();
+        paintWebDialog();
         flashStatus(restored ? "已恢复默认设置" : "设置已保存");
         return true;
     }
@@ -3319,12 +3933,104 @@ public class TextSendMain {
             return;
         }
         lanPeerTimer = new Timer(1000, e -> {
+            maybeRotateAppPin();
+            WebBridge.maybeRotateShortCode();
+            WebBridgeA.maybeRotateShortCode();
+            refreshRotateCountdowns();
+            if (webDialog != null && webDialog.isVisible()) {
+                paintWebDialog();
+            }
             refreshLanPeers();
             refreshAuthPending();
             refreshConnectedClients();
         });
         lanPeerTimer.setRepeats(true);
         lanPeerTimer.start();
+    }
+
+    /** 不足一分钟显示 28s，否则 m:ss。 */
+    private static String formatRemainSec(long sec) {
+        if (sec < 60) {
+            return sec + "s";
+        }
+        return (sec / 60) + ":" + String.format("%02d", sec % 60);
+    }
+
+    /** App PIN 周期更换剩余秒；未启用时 -1。 */
+    private static long appPinRemainSec() {
+        if (!isServerMode || !isServerRunning() || pairingMaterial == null) {
+            return -1;
+        }
+        if (!UserConfig.isAppPinRotate() || UserConfig.isCustomPinEnabled()) {
+            return -1;
+        }
+        long period = UserConfig.getAppPinRotateSec() * 1000L;
+        if (period < 30_000L) {
+            period = 30_000L;
+        }
+        if (pairingMaterialAt <= 0) {
+            return -1;
+        }
+        long left = (pairingMaterialAt + period - System.currentTimeMillis() + 999) / 1000L;
+        return Math.max(0, left);
+    }
+
+    private static void refreshRotateCountdowns() {
+        long pinLeft = appPinRemainSec();
+        if (labelPinCd != null) {
+            if (pinLeft >= 0) {
+                labelPinCd.setText(formatRemainSec(pinLeft));
+                labelPinCd.setToolTipText(pinLeft + " 秒后更换 PIN");
+                labelPinCd.setVisible(true);
+            } else {
+                labelPinCd.setText(" ");
+                labelPinCd.setToolTipText(null);
+                labelPinCd.setVisible(false);
+            }
+        }
+        if (miniMode && miniShowingPin && miniTextArea != null && pinLeft >= 0) {
+            miniTextArea.setToolTipText(formatRemainSec(pinLeft) + " 后更换 · 点击复制连接串");
+        }
+    }
+
+    /** 运行中按设置更换 PIN/PSK 展示；已连接客户端不断开。 */
+    private static void maybeRotateAppPin() {
+        if (!isServerMode || !isServerRunning() || pairingMaterial == null) {
+            return;
+        }
+        if (!UserConfig.isAppPinRotate() || UserConfig.isCustomPinEnabled()) {
+            return;
+        }
+        long period = UserConfig.getAppPinRotateSec() * 1000L;
+        if (period < 30_000L) {
+            period = 30_000L;
+        }
+        long now = System.currentTimeMillis();
+        if (pairingMaterialAt <= 0) {
+            pairingMaterialAt = now;
+            return;
+        }
+        if (now - pairingMaterialAt < period) {
+            return;
+        }
+        rotateAppPin();
+    }
+
+    private static void rotateAppPin() {
+        if (!isServerRunning() || pairingMaterial == null) {
+            return;
+        }
+        // 只换 PIN，长密钥 / 扫码用的 PSK 链接保持不变
+        pairingMaterial = pairingMaterial.withRotatedPin();
+        pairingMaterialAt = System.currentTimeMillis();
+        TsServer.setMaterialCurrent(pairingMaterial);
+        System.out.println("Log: PIN 周期更换 PIN=" + pairingMaterial.pin + "（PSK 不变）");
+        refreshRunningChrome();
+        refreshRotateCountdowns();
+        if (miniMode) {
+            refreshMiniShared();
+        }
+        flashStatus("PIN 已更换（长密钥不变，已连接不断开）");
     }
 
     private static void refreshAuthPending() {
@@ -4265,8 +4971,11 @@ public class TextSendMain {
         if (webDialogTimer != null) {
             webDialogTimer.stop();
         }
+        ensureLanPeerTimer();
         webDialogTimer = new Timer(1000, e -> {
             if (webDialog != null && webDialog.isVisible()) {
+                WebBridge.maybeRotateShortCode();
+                WebBridgeA.maybeRotateShortCode();
                 paintWebDialog();
             }
         });
@@ -4520,10 +5229,18 @@ public class TextSendMain {
                 : null;
         if (webShortLabel != null) {
             if (code != null) {
-                webShortLabel.setText("网页短码  " + code);
+                long cd = wayA ? WebBridgeA.shortCodeRemainSec() : WebBridge.shortCodeRemainSec();
+                if (cd >= 0) {
+                    webShortLabel.setText("网页短码  " + code + "   " + formatRemainSec(cd));
+                    webShortLabel.setToolTipText("点击复制 · " + cd + " 秒后更换");
+                } else {
+                    webShortLabel.setText("网页短码  " + code);
+                    webShortLabel.setToolTipText("点击复制网页短码");
+                }
                 webShortLabel.setVisible(true);
             } else {
                 webShortLabel.setText(" ");
+                webShortLabel.setToolTipText("点击复制网页短码");
                 webShortLabel.setVisible(UserConfig.isWebShortCodeEnabled() && onThis);
                 if (UserConfig.isWebShortCodeEnabled() && onThis && !session) {
                     webShortLabel.setText("网页短码（会话已过期）");
@@ -4543,10 +5260,10 @@ public class TextSendMain {
                 webPortField.setText(text);
             }
         }
-        String url = onThis
+        String lanUrl = onThis
                 ? (wayA ? WebBridgeA.pageUrl(selectedLanHost()) : WebBridge.pageUrl(selectedLanHost()))
                 : null;
-        if (url == null) {
+        if (lanUrl == null) {
             webQrImage = null;
             webQrPlaceholder = onThis ? "会话已过期，点「刷新会话」"
                     : (active != 0 ? ("正在跑 " + active + "，点「切换并启动」") : "启动后显示二维码");
@@ -4557,7 +5274,30 @@ public class TextSendMain {
             }
             return;
         }
+        String url = WebBounce.forQr(lanUrl);
+        if (url == null) {
+            webQrImage = null;
+            webQrPlaceholder = "公网跳转已开，请在设置里填 https 跳转页";
+            webUrlArea.setText(lanUrl);
+            webQrShown = null;
+            if (webStateLabel != null && System.currentTimeMillis() >= webCopiedUntil) {
+                webStateLabel.setText("跳转页未配置：二维码暂停，下方仍是局域网链接");
+            }
+            if (webQrPanel != null) {
+                webQrPanel.repaint();
+            }
+            return;
+        }
         webUrlArea.setText(url);
+        if (UserConfig.isWebBounceEnabled() && webStateLabel != null
+                && System.currentTimeMillis() >= webCopiedUntil
+                && onThis && session
+                && !webStateLabel.getText().startsWith("已复制")) {
+            String prev = webStateLabel.getText();
+            if (prev != null && !prev.contains("经公网跳转")) {
+                webStateLabel.setText(prev + "  ·  经公网跳转");
+            }
+        }
         if (url.equals(webQrShown) && webQrImage != null) {
             return;
         }
@@ -5156,7 +5896,9 @@ public class TextSendMain {
         fileTable.setComponentPopupMenu(popup);
 
         scrollFiles = new JScrollPane(fileTable);
-        scrollFiles.setBorder(BorderFactory.createLineBorder(BORDER));
+        scrollFiles.setBorder(useModernChrome()
+                ? new SoftRoundBorder(SET_LINE, UserConfig.s(10))
+                : BorderFactory.createLineBorder(BORDER));
         scrollFiles.getViewport().setBackground(Color.WHITE);
 
         labelFileQueue = new JLabel();
@@ -5170,7 +5912,7 @@ public class TextSendMain {
                 }
             }
         });
-        buttonBrowse = new JButton("浏览");
+        buttonBrowse = makeMainButton("浏览", false);
         buttonBrowse.setToolTipText("左键选文件；Shift+左键打勾选多个文件夹（按相对路径重建）。右键：系统文件选择框");
         buttonBrowse.addActionListener(e -> {
             if ((e.getModifiers() & ActionEvent.SHIFT_MASK) != 0) {
@@ -5187,11 +5929,11 @@ public class TextSendMain {
                 }
             }
         });
-        buttonInbox = new JButton("下载目录");
+        buttonInbox = makeMainButton("下载目录", false);
         buttonInbox.setToolTipText("打开本机「下载/TextSend」（收到的文件落在这里）");
         buttonInbox.addActionListener(e -> openInboxDir());
         fixToolbarButton(buttonInbox, 96);
-        buttonRemoveFiles = new JButton("移除");
+        buttonRemoveFiles = makeMainButton("移除", false);
         buttonRemoveFiles.setToolTipText("从列表去掉所选（不删磁盘上的文件）");
         buttonRemoveFiles.addActionListener(e -> removeSelectedQueuedFiles());
         fixToolbarButton(buttonBrowse, 72);

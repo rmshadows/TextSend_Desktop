@@ -31,7 +31,8 @@ public final class TsServer implements Runnable {
 
     private final int port;
     private final int maxConnections;
-    private final PairingMaterial material;
+    /** 可热更新：周期换 PIN 时只影响新握手，已连接会话不动。 */
+    private volatile PairingMaterial material;
     private final IntConsumer onClientCount;
     private final FileIoCallback fileIo;
     private final AtomicBoolean running = new AtomicBoolean(true);
@@ -88,6 +89,19 @@ public final class TsServer implements Runnable {
 
     public PairingMaterial getMaterial() {
         return material;
+    }
+
+    public void setMaterial(PairingMaterial next) {
+        if (next != null) {
+            this.material = next;
+        }
+    }
+
+    public static void setMaterialCurrent(PairingMaterial next) {
+        TsServer s = instance;
+        if (s != null) {
+            s.setMaterial(next);
+        }
     }
 
     public static void stopCurrent() {
@@ -261,7 +275,8 @@ public final class TsServer implements Runnable {
                         continue;
                     }
                     TsPeer[] box = new TsPeer[1];
-                    TsPeer peer = new TsPeer(sock, material, msg -> {
+                    PairingMaterial mat = material;
+                    TsPeer peer = new TsPeer(sock, mat, msg -> {
                     }, () -> {
                         authLimiter.ok(ip);
                         notifyCount();
