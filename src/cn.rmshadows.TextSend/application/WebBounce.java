@@ -24,11 +24,68 @@ public final class WebBounce {
         if (!UserConfig.isWebBounceEnabled()) {
             return lanPageUrl;
         }
-        String base = UserConfig.getWebBounceBase();
-        if (validateBase(base) != null) {
+        String base = expandBase(UserConfig.getWebBounceBase());
+        if (base == null || base.isEmpty()) {
             return null;
         }
         return wrap(base, lanPageUrl);
+    }
+
+    /**
+     * 补全跳转基址。空串返回 ""；写不出来返回 null。
+     * 没写协议默认 https，写了 http:// 才用 http。没写路径默认 /r.html，写了路径就保持。
+     */
+    public static String expandBase(String raw) {
+        if (raw == null) {
+            return "";
+        }
+        String s = raw.trim();
+        while (s.endsWith("?") || s.endsWith("&") || s.endsWith("#")) {
+            s = s.substring(0, s.length() - 1).trim();
+        }
+        if (s.isEmpty()) {
+            return "";
+        }
+        if (s.indexOf('?') >= 0 || s.indexOf('#') >= 0) {
+            return null;
+        }
+        String withScheme = s;
+        if (!hasHttpScheme(s)) {
+            withScheme = "https://" + s;
+        }
+        URI uri;
+        try {
+            uri = URI.create(withScheme);
+        } catch (Exception e) {
+            return null;
+        }
+        String scheme = uri.getScheme();
+        if (scheme == null) {
+            return null;
+        }
+        if (!"http".equalsIgnoreCase(scheme) && !"https".equalsIgnoreCase(scheme)) {
+            return null;
+        }
+        String host = uri.getHost();
+        if (host == null || host.isBlank()) {
+            return null;
+        }
+        String path = uri.getRawPath();
+        if (path == null || path.isEmpty() || "/".equals(path)) {
+            path = "/r.html";
+        }
+        StringBuilder out = new StringBuilder();
+        out.append(scheme.toLowerCase()).append("://");
+        if (host.indexOf(':') >= 0) {
+            out.append('[').append(host).append(']');
+        } else {
+            out.append(host);
+        }
+        if (uri.getPort() >= 0) {
+            out.append(':').append(uri.getPort());
+        }
+        out.append(path);
+        return out.toString();
     }
 
     /** 基址非法时返回中文原因；合法返回 null。 */
@@ -36,27 +93,23 @@ public final class WebBounce {
         if (base == null || base.isBlank()) {
             return "请填写跳转页地址";
         }
-        String s = base.trim();
-        URI uri;
-        try {
-            uri = URI.create(s);
-        } catch (Exception e) {
+        String expanded = expandBase(base);
+        if (expanded == null || expanded.isEmpty()) {
+            if (base.indexOf('?') >= 0 || base.indexOf('#') >= 0) {
+                return "基址不要自带 ?参数或 #";
+            }
             return "跳转页地址无效";
         }
-        String scheme = uri.getScheme();
-        if (scheme == null || !"https".equalsIgnoreCase(scheme)) {
-            return "跳转页须为 https://（相机才不拦）";
-        }
-        if (uri.getHost() == null || uri.getHost().isBlank()) {
-            return "跳转页缺少主机名";
-        }
-        if (uri.getRawQuery() != null && !uri.getRawQuery().isBlank()) {
-            return "基址不要自带 ?参数，程序会加 ?u=";
-        }
-        if (uri.getRawFragment() != null && !uri.getRawFragment().isBlank()) {
-            return "基址不要带 #";
-        }
         return null;
+    }
+
+    private static boolean hasHttpScheme(String s) {
+        int i = s.indexOf("://");
+        if (i <= 0 || i > 8) {
+            return false;
+        }
+        String scheme = s.substring(0, i);
+        return "http".equalsIgnoreCase(scheme) || "https".equalsIgnoreCase(scheme);
     }
 
     public static String wrap(String base, String target) {

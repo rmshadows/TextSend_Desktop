@@ -216,59 +216,37 @@
       background: #eef1f4;
       pointer-events: none;
     }
-    .pick-hit {
-      position: relative;
+    /* 三个选择钮同一宽高。文件夹必须点在真正的 file 上，否则手机打不开目录。 */
+    #pickImg, #pickFile, #pickDir {
+      box-sizing: border-box;
+      width: 5.4em;
+      height: 44px;
+      min-height: 44px;
+      padding: 0 8px;
+      line-height: 1;
       display: inline-flex;
-      flex: 0 0 auto;
       align-items: center;
       justify-content: center;
-      width: 5.6em;
-      min-height: 44px;
-      border-radius: 10px;
-      background: #f3f5f8;
-      color: var(--ink);
-      font: inherit;
-      font-weight: 600;
     }
-    .pick-hit[aria-disabled="true"] {
-      color: #98a0aa;
-      background: #eef1f4;
-      pointer-events: none;
-    }
-    .pick-hit > span {
-      position: absolute;
-      z-index: 0;
-      pointer-events: none;
+    label.ghost.pick-hit {
+      position: relative;
+      overflow: hidden;
+      cursor: pointer;
+      margin: 0;
     }
     .pick-hit input {
-      position: relative;
+      position: absolute;
+      left: 0;
+      top: 0;
       z-index: 1;
-      width: 5.6em;
-      height: 44px;
+      width: 100%;
+      height: 100%;
       margin: 0;
       padding: 0;
       border: 0;
-      background: transparent;
-      color: transparent;
+      opacity: 0;
       font-size: 16px;
-    }
-    .pick-hit input::file-selector-button,
-    .pick-hit input::-webkit-file-upload-button {
-      width: 5.6em;
-      height: 44px;
-      padding: 8px 12px;
-      margin: 0;
-      border: 0;
-      border-radius: 10px;
-      background: transparent;
-      color: transparent;
-      font: 600 16px/1.2 "Segoe UI", "PingFang SC", "Noto Sans SC", sans-serif;
       cursor: pointer;
-      touch-action: manipulation;
-    }
-    .pick-hit:active input::file-selector-button,
-    .pick-hit:active input::-webkit-file-upload-button {
-      background: #e4e9f0;
     }
     button.stop { background: #fff; color: var(--danger); box-shadow: inset 0 0 0 1px #f0c7c4; }
     button:disabled { color: #98a0aa; background: #eef1f4; }
@@ -620,7 +598,7 @@
           <button id="send" type="button">发送文字</button>
           <button id="pickImg" class="ghost" type="button">图片</button>
           <button id="pickFile" class="ghost" type="button">文件</button>
-          <span id="pickDir" class="pick-hit"><input id="inDir" type="file" webkitdirectory multiple directory><span>文件夹</span></span>
+          <label id="pickDir" class="ghost pick-hit">文件夹<input id="inDir" type="file" webkitdirectory multiple directory></label>
         </div>
         <p class="gesture">右下角圆点：点一下出菜单，长按发送文字。手指移动是拖动。选文件夹时先点进目标文件夹，再点底部的「使用此文件夹」。</p>
         <div id="dropzone" class="dropzone" role="button" tabindex="0">拖到这里，或直接拖进上面的输入框。松开后加入待发</div>

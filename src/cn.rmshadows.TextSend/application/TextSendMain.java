@@ -3140,11 +3140,11 @@ public class TextSendMain {
         syncShortUi.run();
 
         SoftSwitch webBounce = settingsToggle("扫码经公网跳转", UserConfig.isWebBounceEnabled(),
-                "<html>默认关。开后兼容模式二维码变成你自建的 <b>https://</b> 跳转页，再跳进局域网页面，避免 iOS 相机逼你手输 http://。<br>"
-                        + "须自备静态页（仓库 web-bounce/），打开二维码时手机要能访问该 HTTPS。关闭时仍直接扫局域网链接。</html>");
+                "<html>默认关。可只填域名，如 civiccccc.ltd，自动补成 https://域名/r.html。写了 http:// 才用 http；写了路径就按你的路径。<br>"
+                        + "须自备静态页（仓库 web-bounce/）。关闭时仍直接扫局域网链接。</html>");
         JTextField fieldBounce = new JTextField(UserConfig.getWebBounceBase());
         fieldBounce.setFont(fieldBounce.getFont().deriveFont((float) UserConfig.s(12)));
-        fieldBounce.setToolTipText("例如 https://你的站点/r.html 。须 https，不要自带 ?参数。");
+        fieldBounce.setToolTipText("可只填域名，如 civiccccc.ltd。默认 https，写了 http:// 才用 http。没写路径则用 /r.html。");
         softStyleField(fieldBounce);
         JPanel bounceRow = settingsGrowRow("跳转页", fieldBounce);
         Runnable syncBounceUi = () -> fieldBounce.setEnabled(webBounce.isSelected());
@@ -3272,7 +3272,7 @@ public class TextSendMain {
         JPanel bounceCard = softCard();
         cardAdd(bounceCard, settingsToggleRow(webBounce), true);
         cardAdd(bounceCard, bounceRow, true);
-        cardAdd(bounceCard, settingsNoteRow("自建 https 静态页（仓库 web-bounce/）；开后二维码先打开跳转页再进局域网。"), false);
+        cardAdd(bounceCard, settingsNoteRow("可只填域名。默认 https，指定 http:// 才用 http；没写路径用 /r.html，写了路径就按你的。"), false);
 
         JPanel webBlCard = softCard();
         cardAdd(webBlCard, settingsNoteRow("只拦打开网页；App 不受影响。错码过多会自动写入。"), true);
@@ -3619,6 +3619,7 @@ public class TextSendMain {
             flashStatus("跳转页地址无效");
             return false;
         }
+        fieldBounce.setText(UserConfig.getWebBounceBase());
         UserConfig.setWebBounceEnabled(bounceOn);
         int pinRotN;
         try {

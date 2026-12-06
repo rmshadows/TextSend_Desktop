@@ -77,7 +77,7 @@ public final class UserConfig {
      * 默认关；需自备静态页，见仓库 web-bounce/。
      */
     private static boolean webBounceEnabled = false;
-    /** 跳转页基址，须 https://…，例如 https://xxx.pages.dev/r.html */
+    /** 跳转页基址。可只存域名，读出来时已补成 https://域名/r.html。 */
     private static String webBounceBase = "";
     /** 服务端运行中周期更换 App PIN/二维码（不踢已连接）。默认关；与固定 PIN 互斥。 */
     private static boolean appPinRotate = false;
@@ -793,7 +793,7 @@ public final class UserConfig {
     }
 
     /**
-     * 写入跳转基址。空串表示清空。非空时须为 https://…；非法返回 false 且不改动。
+     * 写入跳转基址。空串表示清空。可只写域名，会补成 https://域名/r.html。非法返回 false 且不改动。
      */
     public static boolean setWebBounceBase(String raw) {
         String next = normalizeBounceBase(raw);
@@ -817,14 +817,11 @@ public final class UserConfig {
     }
 
     static String normalizeBounceBase(String raw) {
-        if (raw == null) {
-            return "";
+        String expanded = WebBounce.expandBase(raw);
+        if (expanded != null) {
+            return expanded;
         }
-        String s = raw.trim();
-        while (s.endsWith("?") || s.endsWith("&") || s.endsWith("#")) {
-            s = s.substring(0, s.length() - 1).trim();
-        }
-        return s;
+        return raw == null ? "" : raw.trim();
     }
 
     public static boolean isAppPinRotate() {
