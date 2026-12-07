@@ -3153,18 +3153,82 @@ public class TextSendMain {
 
         SoftSwitch pinRotate = settingsToggle("App PIN 周期更换", UserConfig.isAppPinRotate(),
                 "<html>默认关。开后服务运行中按间隔只换 PIN，<b>长密钥/扫码链接不变</b>，已连接不断开。<br>与主界面「固定 PIN」互斥：固定开着时此项禁用。</html>");
-        JTextField fieldPinRot = new JTextField(String.valueOf(UserConfig.getAppPinRotateSec()), 4);
-        fieldPinRot.setToolTipText("30–600，默认 30。仅「App PIN 周期更换」开启时生效。");
+        int pinShown = UserConfig.getAppPinRotateSec();
+        boolean pinStartMin = "min".equals(UserConfig.getAppPinRotateUnit())
+                && pinShown >= 60 && pinShown % 60 == 0;
+        JTextField fieldPinRot = new JTextField(String.valueOf(pinStartMin ? pinShown / 60 : pinShown), 5);
+        fieldPinRot.setToolTipText("秒：10–1800。分钟：1–30。不足 1 分钟请用秒。默认 30 秒。");
         softStyleField(fieldPinRot);
-        sizeDigitField(fieldPinRot, 4);
-        JPanel pinRotRow = settingsFieldRow("更换间隔（秒）", fieldPinRot);
+        sizeDigitField(fieldPinRot, 5);
+        JToggleButton pinUnitSec = settingsTabBtn("秒");
+        JToggleButton pinUnitMin = settingsTabBtn("分钟");
+        ButtonGroup pinUnitGroup = new ButtonGroup();
+        pinUnitGroup.add(pinUnitSec);
+        pinUnitGroup.add(pinUnitMin);
+        pinUnitSec.setSelected(!pinStartMin);
+        pinUnitMin.setSelected(pinStartMin);
+        final boolean[] pinMinutes = { pinStartMin };
+        pinUnitMin.addActionListener(e -> {
+            if (!pinUnitMin.isSelected() || pinMinutes[0]) {
+                return;
+            }
+            int n;
+            try {
+                n = Integer.parseInt(fieldPinRot.getText().trim());
+            } catch (Exception ex) {
+                pinUnitSec.setSelected(true);
+                flashStatus("请先填写整数");
+                return;
+            }
+            if (n < 60 || n % 60 != 0) {
+                pinUnitSec.setSelected(true);
+                flashStatus(n < 60 ? "不足 1 分钟，请继续用秒（最低 10 秒）" : "换成分钟须是整分");
+                return;
+            }
+            if (n / 60 > 30) {
+                pinUnitSec.setSelected(true);
+                flashStatus("间隔最高 30 分钟");
+                return;
+            }
+            pinMinutes[0] = true;
+            fieldPinRot.setText(Integer.toString(n / 60));
+        });
+        pinUnitSec.addActionListener(e -> {
+            if (!pinUnitSec.isSelected() || !pinMinutes[0]) {
+                return;
+            }
+            int n;
+            try {
+                n = Integer.parseInt(fieldPinRot.getText().trim());
+            } catch (Exception ex) {
+                pinUnitMin.setSelected(true);
+                flashStatus("请先填写整数");
+                return;
+            }
+            if (n < 1 || n > 30) {
+                pinUnitMin.setSelected(true);
+                flashStatus("分钟须为 1–30 的整数");
+                return;
+            }
+            pinMinutes[0] = false;
+            fieldPinRot.setText(Integer.toString(n * 60));
+        });
+        JPanel pinUnitBox = new JPanel(new FlowLayout(FlowLayout.RIGHT, UserConfig.s(4), 0));
+        pinUnitBox.setOpaque(false);
+        pinUnitBox.add(fieldPinRot);
+        pinUnitBox.add(pinUnitSec);
+        pinUnitBox.add(pinUnitMin);
+        JPanel pinRotRow = settingsFieldRow("更换间隔", pinUnitBox);
         Runnable syncPinRotUi = () -> {
             boolean fixed = UserConfig.isCustomPinEnabled();
             if (fixed) {
                 pinRotate.setSelected(false);
             }
+            boolean on = !fixed && pinRotate.isSelected();
             pinRotate.setEnabled(!fixed);
-            fieldPinRot.setEnabled(!fixed && pinRotate.isSelected());
+            fieldPinRot.setEnabled(on);
+            pinUnitSec.setEnabled(on);
+            pinUnitMin.setEnabled(on);
         };
         pinRotate.addActionListener(e -> {
             if (pinRotate.isSelected() && UserConfig.isCustomPinEnabled()) {
@@ -3322,6 +3386,8 @@ public class TextSendMain {
             fieldBounce.setText("");
             syncBounceUi.run();
             pinRotate.setSelected(false);
+            pinMinutes[0] = false;
+            pinUnitSec.setSelected(true);
             fieldPinRot.setText("30");
             syncPinRotUi.run();
             fieldAuthRate.setText("3");
@@ -3470,7 +3536,7 @@ public class TextSendMain {
             boolean ok = saveSettingsFromDialog(themeModern.isSelected(), discover, announce, pause, followPort,
                     fieldDiscoPort, fieldMaxClients, qrFocusClose, exclusive, shortCode, shortRotate, fieldShortRot,
                     webBounce, fieldBounce, pinRotate, fieldPinRot, fieldAuthRate, fieldAuthCool,
-                    blacklistEditor, webBlacklistEditor, restored[0]);
+                    blacklistEditor, webBlacklistEditor, restored[0], pinMinutes[0]);
             if (ok && !themeBefore.equals(UserConfig.getUiTheme())) {
                 themeRebuild[0] = true;
             }
@@ -3537,7 +3603,8 @@ public class TextSendMain {
                                                   JTextField fieldBounce, JToggleButton pinRotate,
                                                   JTextField fieldPinRot, JTextField fieldAuthRate,
                                                   JTextField fieldAuthCool, AuthBlacklistEditor blacklistEditor,
-                                                  AuthBlacklistEditor webBlacklistEditor, boolean restored) {
+                                                  AuthBlacklistEditor webBlacklistEditor, boolean restored,
+                                                  boolean pinMinutes) {
         UserConfig.setUiTheme(wantModern ? "modern" : "default");
         boolean follow = followPort.isSelected();
         UserConfig.setLanDiscoverPortFollowListen(follow);
@@ -3621,17 +3688,24 @@ public class TextSendMain {
         }
         fieldBounce.setText(UserConfig.getWebBounceBase());
         UserConfig.setWebBounceEnabled(bounceOn);
-        int pinRotN;
+        int pinRotRaw;
         try {
-            pinRotN = Integer.parseInt(fieldPinRot.getText().trim());
+            pinRotRaw = Integer.parseInt(fieldPinRot.getText().trim());
         } catch (Exception ex) {
-            flashStatus("PIN 更换间隔须为 30–600 秒");
+            flashStatus("请填写更换间隔");
             return false;
         }
+        String pinWhy = UserConfig.pinRotateReject(pinRotRaw, pinMinutes);
+        if (pinWhy != null) {
+            flashStatus(pinWhy);
+            return false;
+        }
+        int pinRotN = pinMinutes ? pinRotRaw * 60 : pinRotRaw;
         if (!UserConfig.setAppPinRotateSec(pinRotN)) {
-            flashStatus("PIN 更换间隔须为 30–600 秒");
+            flashStatus(pinMinutes ? "间隔最高 30 分钟" : "间隔须为 10–1800 秒");
             return false;
         }
+        UserConfig.setAppPinRotateUnit(pinMinutes ? "min" : "sec");
         if (pinRotate.isSelected() && UserConfig.isCustomPinEnabled()) {
             flashStatus("固定 PIN 开着时不能开周期更换");
             return false;
@@ -3966,8 +4040,8 @@ public class TextSendMain {
             return -1;
         }
         long period = UserConfig.getAppPinRotateSec() * 1000L;
-        if (period < 30_000L) {
-            period = 30_000L;
+        if (period < 10_000L) {
+            period = 10_000L;
         }
         if (pairingMaterialAt <= 0) {
             return -1;
@@ -4003,8 +4077,8 @@ public class TextSendMain {
             return;
         }
         long period = UserConfig.getAppPinRotateSec() * 1000L;
-        if (period < 30_000L) {
-            period = 30_000L;
+        if (period < 10_000L) {
+            period = 10_000L;
         }
         long now = System.currentTimeMillis();
         if (pairingMaterialAt <= 0) {

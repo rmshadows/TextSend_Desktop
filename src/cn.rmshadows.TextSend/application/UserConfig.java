@@ -81,8 +81,10 @@ public final class UserConfig {
     private static String webBounceBase = "";
     /** 服务端运行中周期更换 App PIN/二维码（不踢已连接）。默认关；与固定 PIN 互斥。 */
     private static boolean appPinRotate = false;
-    /** App PIN 更换间隔（秒），30–600，默认 30。 */
+    /** App PIN 更换间隔（秒），10–1800，默认 30。界面单位另存。 */
     private static int appPinRotateSec = 30;
+    /** sec 或 min。实际间隔仍按秒存。 */
+    private static String appPinRotateUnit = "sec";
     private static String clientHost = "";
     private static int clientPort = 54300;
     private static String clientPin = "";
@@ -212,12 +214,13 @@ public final class UserConfig {
             appPinRotate = Boolean.parseBoolean(p.getProperty("appPinRotate", "false"));
             String secRaw = p.getProperty("appPinRotateSec");
             if (secRaw != null && !secRaw.isBlank()) {
-                appPinRotateSec = parseBoundedInt(secRaw, 30, 30, 600);
+                appPinRotateSec = parseBoundedInt(secRaw, 30, 10, 1800);
             } else {
                 // 旧版按分钟存 appPinRotateMin，迁成秒
                 int oldMin = parseBoundedInt(p.getProperty("appPinRotateMin", "3"), 3, 1, 5);
-                appPinRotateSec = parseBoundedInt(Integer.toString(oldMin * 60), 30, 30, 600);
+                appPinRotateSec = parseBoundedInt(Integer.toString(oldMin * 60), 30, 10, 1800);
             }
+            appPinRotateUnit = "min".equals(p.getProperty("appPinRotateUnit", "sec")) ? "min" : "sec";
             if (customPinEnabled) {
                 appPinRotate = false;
             }
@@ -271,6 +274,7 @@ public final class UserConfig {
             p.setProperty("webBounceBase", webBounceBase == null ? "" : webBounceBase);
             p.setProperty("appPinRotate", Boolean.toString(appPinRotate));
             p.setProperty("appPinRotateSec", Integer.toString(appPinRotateSec));
+            p.setProperty("appPinRotateUnit", appPinRotateUnit);
             p.setProperty("clientHost", clientHost == null ? "" : clientHost);
             p.setProperty("clientPort", Integer.toString(clientPort));
             p.setProperty("clientPin", clientPin == null ? "" : clientPin);
@@ -347,6 +351,7 @@ public final class UserConfig {
         webBounceBase = "";
         appPinRotate = false;
         appPinRotateSec = 30;
+        appPinRotateUnit = "sec";
         clientHost = "";
         clientPort = 54300;
         clientPin = "";
@@ -838,11 +843,44 @@ public final class UserConfig {
     }
 
     public static int getAppPinRotateSec() {
-        return appPinRotateSec >= 30 && appPinRotateSec <= 600 ? appPinRotateSec : 30;
+        return appPinRotateSec >= 10 && appPinRotateSec <= 1800 ? appPinRotateSec : 30;
+    }
+
+    public static String getAppPinRotateUnit() {
+        return "min".equals(appPinRotateUnit) ? "min" : "sec";
+    }
+
+    public static void setAppPinRotateUnit(String unit) {
+        String next = "min".equals(unit) ? "min" : "sec";
+        if (next.equals(appPinRotateUnit)) {
+            return;
+        }
+        appPinRotateUnit = next;
+        save();
+    }
+
+    /** 秒：10–1800。分钟：1–30，不足 1 分钟请改用秒。合法返回 null。 */
+    public static String pinRotateReject(int raw, boolean minutes) {
+        if (minutes) {
+            if (raw < 1) {
+                return "间隔最低 1 分钟，不足 1 分钟请改用秒";
+            }
+            if (raw > 30) {
+                return "间隔最高 30 分钟";
+            }
+            return null;
+        }
+        if (raw < 10) {
+            return "间隔最低 10 秒";
+        }
+        if (raw > 1800) {
+            return "间隔最高 30 分钟（1800 秒）";
+        }
+        return null;
     }
 
     public static boolean setAppPinRotateSec(int sec) {
-        if (sec < 30 || sec > 600) {
+        if (sec < 10 || sec > 1800) {
             return false;
         }
         if (appPinRotateSec == sec) {
