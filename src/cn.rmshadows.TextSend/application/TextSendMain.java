@@ -3077,6 +3077,152 @@ public class TextSendMain {
         return scroll;
     }
 
+    /** 更换间隔：数字 + 秒/分钟。秒数仍是存盘单位。 */
+    private static final class IntervalEditor {
+        final JTextField field;
+        final JToggleButton secBtn;
+        final JToggleButton minBtn;
+        final boolean[] minutes;
+        final JPanel box;
+        Runnable onChange;
+
+        IntervalEditor(int storedSec, String unit, String tip) {
+            boolean startMin = "min".equals(unit) && storedSec >= 60 && storedSec % 60 == 0;
+            field = new JTextField(String.valueOf(startMin ? storedSec / 60 : storedSec), 5);
+            field.setToolTipText(tip);
+            softStyleField(field);
+            sizeDigitField(field, 5);
+            secBtn = settingsTabBtn("秒");
+            minBtn = settingsTabBtn("分钟");
+            ButtonGroup group = new ButtonGroup();
+            group.add(secBtn);
+            group.add(minBtn);
+            minutes = new boolean[] { startMin };
+            secBtn.setSelected(!startMin);
+            minBtn.setSelected(startMin);
+            EmptyBorder unitPad = new EmptyBorder(UserConfig.s(2), UserConfig.s(10), UserConfig.s(2), UserConfig.s(10));
+            secBtn.setBorder(unitPad);
+            minBtn.setBorder(unitPad);
+            JPanel seg = new JPanel(new FlowLayout(FlowLayout.LEFT, UserConfig.s(2), UserConfig.s(2))) {
+                @Override
+                protected void paintComponent(Graphics g) {
+                    Graphics2D g2 = (Graphics2D) g.create();
+                    g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                    g2.setColor(SET_BG);
+                    g2.fillRoundRect(0, 0, getWidth(), getHeight(), UserConfig.s(8), UserConfig.s(8));
+                    g2.dispose();
+                }
+            };
+            seg.setOpaque(false);
+            seg.add(secBtn);
+            seg.add(minBtn);
+            box = new JPanel(new FlowLayout(FlowLayout.RIGHT, UserConfig.s(6), 0));
+            box.setOpaque(false);
+            box.add(field);
+            box.add(seg);
+            minBtn.addActionListener(e -> pickMin());
+            secBtn.addActionListener(e -> pickSec());
+            field.getDocument().addDocumentListener(new DocumentListener() {
+                @Override
+                public void insertUpdate(DocumentEvent e) {
+                    fire();
+                }
+
+                @Override
+                public void removeUpdate(DocumentEvent e) {
+                    fire();
+                }
+
+                @Override
+                public void changedUpdate(DocumentEvent e) {
+                    fire();
+                }
+            });
+        }
+
+        private void fire() {
+            if (onChange != null) {
+                onChange.run();
+            }
+        }
+
+        private void pickMin() {
+            if (!minBtn.isSelected() || minutes[0]) {
+                return;
+            }
+            int n;
+            try {
+                n = Integer.parseInt(field.getText().trim());
+            } catch (Exception ex) {
+                secBtn.setSelected(true);
+                flashStatus("请先填写整数");
+                return;
+            }
+            if (n >= 60 && n % 60 == 0 && n / 60 <= 30) {
+                minutes[0] = true;
+                field.setText(Integer.toString(n / 60));
+                return;
+            }
+            if (n >= 1 && n <= 30) {
+                minutes[0] = true;
+                fire();
+                return;
+            }
+            secBtn.setSelected(true);
+            flashStatus(n > 30 ? "换成分钟须是整分，或先改成 1–30" : "请先改成 1–30 再换成分钟");
+        }
+
+        private void pickSec() {
+            if (!secBtn.isSelected() || !minutes[0]) {
+                return;
+            }
+            int n;
+            try {
+                n = Integer.parseInt(field.getText().trim());
+            } catch (Exception ex) {
+                minBtn.setSelected(true);
+                flashStatus("请先填写整数");
+                return;
+            }
+            if (n < 1 || n > 30) {
+                minBtn.setSelected(true);
+                flashStatus("分钟须为 1–30 的整数");
+                return;
+            }
+            minutes[0] = false;
+            field.setText(Integer.toString(n * 60));
+        }
+
+        void setEnabled(boolean on) {
+            field.setEnabled(on);
+            secBtn.setEnabled(on);
+            minBtn.setEnabled(on);
+        }
+
+        void showStored(int sec, String unit) {
+            boolean asMin = "min".equals(unit) && sec >= 60 && sec % 60 == 0;
+            minutes[0] = asMin;
+            if (asMin) {
+                minBtn.setSelected(true);
+            } else {
+                secBtn.setSelected(true);
+            }
+            field.setText(Integer.toString(asMin ? sec / 60 : sec));
+        }
+
+        void mirror(IntervalEditor other) {
+            minutes[0] = other.minutes[0];
+            if (minutes[0]) {
+                minBtn.setSelected(true);
+            } else {
+                secBtn.setSelected(true);
+            }
+            if (!field.getText().equals(other.field.getText())) {
+                field.setText(other.field.getText());
+            }
+        }
+    }
+
     private static void showSettings() {
         // 设置页固定现代 UI；「界面主题」只改主窗口
         StretchWidthPanel general = newSettingsPage();
@@ -3125,26 +3271,18 @@ public class TextSendMain {
         SoftSwitch shortRotate = settingsToggle("网页短码周期更换", UserConfig.isWebShortCodeRotate(),
                 "默认关。开后按下方间隔换短码；已进页的会话不踢。需先开「允许短码进页」。");
 
-        JTextField fieldShortRot = new JTextField(String.valueOf(UserConfig.getWebShortCodeRotateSec()), 4);
-        fieldShortRot.setToolTipText("30–600，默认 180。仅「网页短码周期更换」开启时生效。");
-        softStyleField(fieldShortRot);
-        sizeDigitField(fieldShortRot, 4);
-        JPanel shortRotRow = settingsFieldRow("短码更换间隔（秒）", fieldShortRot);
-        Runnable syncShortUi = () -> {
-            boolean on = shortCode.isSelected();
-            shortRotate.setEnabled(on);
-            fieldShortRot.setEnabled(on && shortRotate.isSelected());
-        };
-        shortCode.addActionListener(e -> syncShortUi.run());
-        shortRotate.addActionListener(e -> syncShortUi.run());
-        syncShortUi.run();
+        IntervalEditor shortIv = new IntervalEditor(UserConfig.getWebShortCodeRotateSec(),
+                UserConfig.getWebShortCodeRotateUnit(),
+                "秒：10–1800。分钟：1–30。不足 1 分钟请用秒。默认 180 秒。");
+        JTextField fieldShortRot = shortIv.field;
+        JPanel shortRotRow = settingsFieldRow("短码更换间隔", shortIv.box);
 
         SoftSwitch webBounce = settingsToggle("扫码经公网跳转", UserConfig.isWebBounceEnabled(),
-                "<html>默认关。可只填域名，如 civiccccc.ltd，自动补成 https://域名/r.html。写了 http:// 才用 http；写了路径就按你的路径。<br>"
+                "<html>默认关。可只填域名，如 example.com，自动补成 https://域名/r.html。写了 http:// 才用 http；写了路径就按你的路径。<br>"
                         + "须自备静态页（仓库 web-bounce/）。关闭时仍直接扫局域网链接。</html>");
         JTextField fieldBounce = new JTextField(UserConfig.getWebBounceBase());
         fieldBounce.setFont(fieldBounce.getFont().deriveFont((float) UserConfig.s(12)));
-        fieldBounce.setToolTipText("可只填域名，如 civiccccc.ltd。默认 https，写了 http:// 才用 http。没写路径则用 /r.html。");
+        fieldBounce.setToolTipText("可只填域名，如 example.com。默认 https，写了 http:// 才用 http。没写路径则用 /r.html。");
         softStyleField(fieldBounce);
         JPanel bounceRow = settingsGrowRow("跳转页", fieldBounce);
         Runnable syncBounceUi = () -> fieldBounce.setEnabled(webBounce.isSelected());
@@ -3153,82 +3291,44 @@ public class TextSendMain {
 
         SoftSwitch pinRotate = settingsToggle("App PIN 周期更换", UserConfig.isAppPinRotate(),
                 "<html>默认关。开后服务运行中按间隔只换 PIN，<b>长密钥/扫码链接不变</b>，已连接不断开。<br>与主界面「固定 PIN」互斥：固定开着时此项禁用。</html>");
-        int pinShown = UserConfig.getAppPinRotateSec();
-        boolean pinStartMin = "min".equals(UserConfig.getAppPinRotateUnit())
-                && pinShown >= 60 && pinShown % 60 == 0;
-        JTextField fieldPinRot = new JTextField(String.valueOf(pinStartMin ? pinShown / 60 : pinShown), 5);
-        fieldPinRot.setToolTipText("秒：10–1800。分钟：1–30。不足 1 分钟请用秒。默认 30 秒。");
-        softStyleField(fieldPinRot);
-        sizeDigitField(fieldPinRot, 5);
-        JToggleButton pinUnitSec = settingsTabBtn("秒");
-        JToggleButton pinUnitMin = settingsTabBtn("分钟");
-        ButtonGroup pinUnitGroup = new ButtonGroup();
-        pinUnitGroup.add(pinUnitSec);
-        pinUnitGroup.add(pinUnitMin);
-        pinUnitSec.setSelected(!pinStartMin);
-        pinUnitMin.setSelected(pinStartMin);
-        final boolean[] pinMinutes = { pinStartMin };
-        pinUnitMin.addActionListener(e -> {
-            if (!pinUnitMin.isSelected() || pinMinutes[0]) {
-                return;
+        IntervalEditor pinIv = new IntervalEditor(UserConfig.getAppPinRotateSec(),
+                UserConfig.getAppPinRotateUnit(),
+                "秒：10–1800。分钟：1–30。不足 1 分钟请用秒。默认 30 秒。");
+        JTextField fieldPinRot = pinIv.field;
+        JPanel pinRotRow = settingsFieldRow("更换间隔", pinIv.box);
+        SoftSwitch pinSync = settingsToggle("同步更换周期到兼容模式", UserConfig.isAppPinRotateSyncWeb(),
+                "默认关。打开后，兼容模式的短码更换间隔跟这里的数字，那边不用再填。");
+        final boolean[] pinMinutes = pinIv.minutes;
+        Runnable syncShortUi = () -> {
+            boolean on = shortCode.isSelected();
+            shortRotate.setEnabled(on);
+            boolean follow = pinSync.isSelected();
+            shortIv.setEnabled(on && shortRotate.isSelected() && !follow);
+            if (follow) {
+                shortIv.mirror(pinIv);
             }
-            int n;
-            try {
-                n = Integer.parseInt(fieldPinRot.getText().trim());
-            } catch (Exception ex) {
-                pinUnitSec.setSelected(true);
-                flashStatus("请先填写整数");
-                return;
+        };
+        pinIv.onChange = () -> {
+            if (pinSync.isSelected()) {
+                shortIv.mirror(pinIv);
             }
-            if (n < 60 || n % 60 != 0) {
-                pinUnitSec.setSelected(true);
-                flashStatus(n < 60 ? "不足 1 分钟，请继续用秒（最低 10 秒）" : "换成分钟须是整分");
-                return;
+        };
+        shortCode.addActionListener(e -> syncShortUi.run());
+        shortRotate.addActionListener(e -> syncShortUi.run());
+        pinSync.addActionListener(e -> {
+            if (!pinSync.isSelected()) {
+                shortIv.showStored(UserConfig.getWebShortCodeRotateSec(), UserConfig.getWebShortCodeRotateUnit());
             }
-            if (n / 60 > 30) {
-                pinUnitSec.setSelected(true);
-                flashStatus("间隔最高 30 分钟");
-                return;
-            }
-            pinMinutes[0] = true;
-            fieldPinRot.setText(Integer.toString(n / 60));
+            syncShortUi.run();
         });
-        pinUnitSec.addActionListener(e -> {
-            if (!pinUnitSec.isSelected() || !pinMinutes[0]) {
-                return;
-            }
-            int n;
-            try {
-                n = Integer.parseInt(fieldPinRot.getText().trim());
-            } catch (Exception ex) {
-                pinUnitMin.setSelected(true);
-                flashStatus("请先填写整数");
-                return;
-            }
-            if (n < 1 || n > 30) {
-                pinUnitMin.setSelected(true);
-                flashStatus("分钟须为 1–30 的整数");
-                return;
-            }
-            pinMinutes[0] = false;
-            fieldPinRot.setText(Integer.toString(n * 60));
-        });
-        JPanel pinUnitBox = new JPanel(new FlowLayout(FlowLayout.RIGHT, UserConfig.s(4), 0));
-        pinUnitBox.setOpaque(false);
-        pinUnitBox.add(fieldPinRot);
-        pinUnitBox.add(pinUnitSec);
-        pinUnitBox.add(pinUnitMin);
-        JPanel pinRotRow = settingsFieldRow("更换间隔", pinUnitBox);
+        syncShortUi.run();
         Runnable syncPinRotUi = () -> {
             boolean fixed = UserConfig.isCustomPinEnabled();
             if (fixed) {
                 pinRotate.setSelected(false);
             }
-            boolean on = !fixed && pinRotate.isSelected();
             pinRotate.setEnabled(!fixed);
-            fieldPinRot.setEnabled(on);
-            pinUnitSec.setEnabled(on);
-            pinUnitMin.setEnabled(on);
+            pinIv.setEnabled(!fixed && pinRotate.isSelected());
         };
         pinRotate.addActionListener(e -> {
             if (pinRotate.isSelected() && UserConfig.isCustomPinEnabled()) {
@@ -3292,7 +3392,8 @@ public class TextSendMain {
         themeRow.add(themeSeg, BorderLayout.EAST);
 
         JPanel themeCard = softCard();
-        cardAdd(themeCard, themeRow, false);
+        cardAdd(themeCard, themeRow, true);
+        cardAdd(themeCard, settingsNoteRow("默认现代。只影响主窗口，小窗保持原来的样子。"), false);
         settingsAdd(general, settingsBlock("外观", themeCard), 14);
 
         JPanel discoCard = softCard();
@@ -3305,17 +3406,19 @@ public class TextSendMain {
 
         JPanel uiCard = softCard();
         cardAdd(uiCard, maxRow, true);
-        cardAdd(uiCard, settingsToggleRow(qrFocusClose), false);
+        cardAdd(uiCard, settingsToggleRow(qrFocusClose), true);
+        cardAdd(uiCard, settingsNoteRow("中键人数默认 7。弹出窗口失焦即关默认开。"), false);
 
         JPanel pinCard = softCard();
         cardAdd(pinCard, settingsToggleRow(pinRotate), true);
         cardAdd(pinCard, pinRotRow, true);
-        cardAdd(pinCard, settingsNoteRow("与主界面「固定 PIN」互斥；只换 PIN，长密钥与扫码链接不变；已连接不断开。"), false);
+        cardAdd(pinCard, settingsToggleRow(pinSync), true);
+        cardAdd(pinCard, settingsNoteRow("周期更换默认关，间隔默认 30 秒。关掉周期更换，或固定 PIN 开着时，间隔不可改。只换 PIN，长密钥与扫码链接不变。同步默认关，打开后兼容模式的短码间隔跟这里走。"), false);
 
         JPanel authCard = softCard();
         cardAdd(authCard, rateRow, true);
         cardAdd(authCard, coolRow, true);
-        cardAdd(authCard, settingsNoteRow("只拦 App 授权与连接；兼容模式见另一页。"), true);
+        cardAdd(authCard, settingsNoteRow("限流默认每分钟 3 次。冷却默认 10 秒。只拦 App；兼容模式黑名单在另一页。"), true);
         JPanel blWrap = new JPanel(new BorderLayout());
         blWrap.setOpaque(false);
         blWrap.setBorder(new EmptyBorder(UserConfig.s(6), UserConfig.s(2), UserConfig.s(10), UserConfig.s(2)));
@@ -3331,7 +3434,8 @@ public class TextSendMain {
         cardAdd(webGateCard, settingsToggleRow(exclusive), true);
         cardAdd(webGateCard, settingsToggleRow(shortCode), true);
         cardAdd(webGateCard, settingsToggleRow(shortRotate), true);
-        cardAdd(webGateCard, shortRotRow, false);
+        cardAdd(webGateCard, shortRotRow, true);
+        cardAdd(webGateCard, settingsNoteRow("短码默认关，更换默认关，间隔默认 180 秒。秒 10–1800，分钟 1–30。一般模式勾了同步后，这里跟随 PIN 间隔。"), false);
 
         JPanel bounceCard = softCard();
         cardAdd(bounceCard, settingsToggleRow(webBounce), true);
@@ -3380,15 +3484,14 @@ public class TextSendMain {
             exclusive.setSelected(false);
             shortCode.setSelected(false);
             shortRotate.setSelected(false);
-            fieldShortRot.setText("180");
+            pinSync.setSelected(false);
+            shortIv.showStored(180, "sec");
             syncShortUi.run();
             webBounce.setSelected(false);
             fieldBounce.setText("");
             syncBounceUi.run();
             pinRotate.setSelected(false);
-            pinMinutes[0] = false;
-            pinUnitSec.setSelected(true);
-            fieldPinRot.setText("30");
+            pinIv.showStored(30, "sec");
             syncPinRotUi.run();
             fieldAuthRate.setText("3");
             fieldAuthCool.setText("10");
@@ -3448,11 +3551,11 @@ public class TextSendMain {
         String opened = settingsSignature(themeModern, discover, announce, pause, followPort, fieldDiscoPort,
                 fieldMaxClients, qrFocusClose, exclusive, shortCode, shortRotate, fieldShortRot,
                 webBounce, fieldBounce, pinRotate, fieldPinRot, fieldAuthRate, fieldAuthCool,
-                blacklistEditor, webBlacklistEditor);
+                blacklistEditor, webBlacklistEditor, pinIv.minutes[0], shortIv.minutes[0], pinSync.isSelected());
         settingsDirty = () -> !opened.equals(settingsSignature(themeModern, discover, announce, pause, followPort,
                 fieldDiscoPort, fieldMaxClients, qrFocusClose, exclusive, shortCode, shortRotate, fieldShortRot,
                 webBounce, fieldBounce, pinRotate, fieldPinRot, fieldAuthRate, fieldAuthCool,
-                blacklistEditor, webBlacklistEditor));
+                blacklistEditor, webBlacklistEditor, pinIv.minutes[0], shortIv.minutes[0], pinSync.isSelected()));
         final boolean[] closed = {false};
         final boolean[] themeRebuild = {false};
         settingsAfterClose = () -> {
@@ -3536,7 +3639,8 @@ public class TextSendMain {
             boolean ok = saveSettingsFromDialog(themeModern.isSelected(), discover, announce, pause, followPort,
                     fieldDiscoPort, fieldMaxClients, qrFocusClose, exclusive, shortCode, shortRotate, fieldShortRot,
                     webBounce, fieldBounce, pinRotate, fieldPinRot, fieldAuthRate, fieldAuthCool,
-                    blacklistEditor, webBlacklistEditor, restored[0], pinMinutes[0]);
+                    blacklistEditor, webBlacklistEditor, restored[0], pinMinutes[0], shortIv.minutes[0],
+                    pinSync.isSelected());
             if (ok && !themeBefore.equals(UserConfig.getUiTheme())) {
                 themeRebuild[0] = true;
             }
@@ -3582,13 +3686,16 @@ public class TextSendMain {
                                             JTextField fieldShortRot, JToggleButton webBounce, JTextField fieldBounce,
                                             JToggleButton pinRotate, JTextField fieldPinRot,
                                             JTextField fieldAuthRate, JTextField fieldAuthCool,
-                                            AuthBlacklistEditor appList, AuthBlacklistEditor webList) {
+                                            AuthBlacklistEditor appList, AuthBlacklistEditor webList,
+                                            boolean pinMin, boolean shortMin, boolean pinSync) {
         return themeModern.isSelected() + "\n" + discover.isSelected() + "\n" + announce.isSelected() + "\n"
                 + pause.isSelected() + "\n" + followPort.isSelected() + "\n" + fieldDiscoPort.getText() + "\n"
                 + fieldMaxClients.getText() + "\n" + qrFocusClose.isSelected() + "\n"
                 + exclusive.isSelected() + "\n" + shortCode.isSelected() + "\n" + shortRotate.isSelected() + "\n"
-                + fieldShortRot.getText() + "\n" + webBounce.isSelected() + "\n" + fieldBounce.getText() + "\n"
-                + pinRotate.isSelected() + "\n" + fieldPinRot.getText() + "\n"
+                + fieldShortRot.getText() + "\n" + (shortMin ? "min" : "sec") + "\n"
+                + webBounce.isSelected() + "\n" + fieldBounce.getText() + "\n"
+                + pinRotate.isSelected() + "\n" + fieldPinRot.getText() + "\n" + (pinMin ? "min" : "sec") + "\n"
+                + pinSync + "\n"
                 + fieldAuthRate.getText() + "\n" + fieldAuthCool.getText() + "\n" + appList.text() + "\n"
                 + appList.pending() + "\n" + webList.text() + "\n" + webList.pending();
     }
@@ -3604,7 +3711,7 @@ public class TextSendMain {
                                                   JTextField fieldPinRot, JTextField fieldAuthRate,
                                                   JTextField fieldAuthCool, AuthBlacklistEditor blacklistEditor,
                                                   AuthBlacklistEditor webBlacklistEditor, boolean restored,
-                                                  boolean pinMinutes) {
+                                                  boolean pinMinutes, boolean shortMinutes, boolean pinSync) {
         UserConfig.setUiTheme(wantModern ? "modern" : "default");
         boolean follow = followPort.isSelected();
         UserConfig.setLanDiscoverPortFollowListen(follow);
@@ -3654,17 +3761,27 @@ public class TextSendMain {
             flashStatus("冷却秒数须为 0–86400");
             return false;
         }
-        int shortRotN;
-        try {
-            shortRotN = Integer.parseInt(fieldShortRot.getText().trim());
-        } catch (Exception ex) {
-            flashStatus("短码更换间隔须为 30–600 秒");
-            return false;
+        if (!pinSync) {
+            int shortRotRaw;
+            try {
+                shortRotRaw = Integer.parseInt(fieldShortRot.getText().trim());
+            } catch (Exception ex) {
+                flashStatus("请填写短码更换间隔");
+                return false;
+            }
+            String shortWhy = UserConfig.pinRotateReject(shortRotRaw, shortMinutes);
+            if (shortWhy != null) {
+                flashStatus(shortWhy);
+                return false;
+            }
+            int shortRotN = shortMinutes ? shortRotRaw * 60 : shortRotRaw;
+            if (!UserConfig.setWebShortCodeRotateSec(shortRotN)) {
+                flashStatus(shortMinutes ? "间隔最高 30 分钟" : "间隔须为 10–1800 秒");
+                return false;
+            }
+            UserConfig.setWebShortCodeRotateUnit(shortMinutes ? "min" : "sec");
         }
-        if (!UserConfig.setWebShortCodeRotateSec(shortRotN)) {
-            flashStatus("短码更换间隔须为 30–600 秒");
-            return false;
-        }
+        UserConfig.setAppPinRotateSyncWeb(pinSync);
         UserConfig.setWebShortCodeEnabled(shortCode.isSelected());
         UserConfig.setWebShortCodeRotate(shortCode.isSelected() && shortRotate.isSelected());
         boolean bounceOn = webBounce.isSelected();
@@ -7573,7 +7690,7 @@ public class TextSendMain {
                 || ip.startsWith("192.168.193.")) {
             return 2;
         }
-        if (ip.startsWith("192.168.31.") || ip.startsWith("192.168.1.")
+        if (ip.startsWith("192.168.1.")
                 || ip.startsWith("192.168.0.") || ip.startsWith("192.168.2.")) {
             return 50;
         }

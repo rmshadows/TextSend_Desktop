@@ -127,7 +127,7 @@ public final class WebBridge {
             if (server == null || aesKey == null || shortCode == null || shortCodeAt <= 0) {
                 return -1;
             }
-            long period = Math.max(30_000L, UserConfig.getWebShortCodeRotateSec() * 1000L);
+            long period = Math.max(10_000L, UserConfig.getWebShortCodePeriodSec() * 1000L);
             long left = (shortCodeAt + period - System.currentTimeMillis() + 999) / 1000L;
             return Math.max(0, left);
         }
@@ -480,7 +480,7 @@ public final class WebBridge {
             if (!UserConfig.isWebShortCodeEnabled() || !UserConfig.isWebShortCodeRotate()) {
                 return;
             }
-            long period = Math.max(30_000L, UserConfig.getWebShortCodeRotateSec() * 1000L);
+            long period = Math.max(10_000L, UserConfig.getWebShortCodePeriodSec() * 1000L);
             if (System.currentTimeMillis() - shortCodeAt >= period) {
                 renewShortCodeLocked();
             }
@@ -499,7 +499,7 @@ public final class WebBridge {
                 expire = true;
             } else if (aesKey != null && UserConfig.isWebShortCodeEnabled() && UserConfig.isWebShortCodeRotate()
                     && shortCode != null) {
-                long period = Math.max(30_000L, UserConfig.getWebShortCodeRotateSec() * 1000L);
+                long period = Math.max(10_000L, UserConfig.getWebShortCodePeriodSec() * 1000L);
                 if (now - shortCodeAt >= period) {
                     renewShortCodeLocked();
                 }

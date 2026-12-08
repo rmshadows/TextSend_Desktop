@@ -70,8 +70,10 @@ public final class UserConfig {
     private static boolean webShortCodeEnabled = false;
     /** 周期更换网页短码（不踢已进页会话）。默认关。 */
     private static boolean webShortCodeRotate = false;
-    /** 短码更换间隔（秒），30–600，默认 180。 */
+    /** 短码更换间隔（秒），10–1800，默认 180。界面单位另存。 */
     private static int webShortCodeRotateSec = 180;
+    /** sec 或 min。实际间隔仍按秒存。 */
+    private static String webShortCodeRotateUnit = "sec";
     /**
      * 兼容模式二维码经自建 HTTPS 跳转页打开（绕开 iOS 相机对 http:// 的手输）。
      * 默认关；需自备静态页，见仓库 web-bounce/。
@@ -85,6 +87,8 @@ public final class UserConfig {
     private static int appPinRotateSec = 30;
     /** sec 或 min。实际间隔仍按秒存。 */
     private static String appPinRotateUnit = "sec";
+    /** 打开后，网页短码更换间隔跟 PIN 间隔，不再单独填。默认关。 */
+    private static boolean appPinRotateSyncWeb = false;
     private static String clientHost = "";
     private static int clientPort = 54300;
     private static String clientPin = "";
@@ -203,12 +207,13 @@ public final class UserConfig {
             webShortCodeRotate = Boolean.parseBoolean(p.getProperty("webShortCodeRotate", "false"));
             String shortSecRaw = p.getProperty("webShortCodeRotateSec");
             if (shortSecRaw != null && !shortSecRaw.isBlank()) {
-                webShortCodeRotateSec = parseBoundedInt(shortSecRaw, 180, 30, 600);
+                webShortCodeRotateSec = parseBoundedInt(shortSecRaw, 180, 10, 1800);
             } else {
                 // 旧版按分钟存 webShortCodeRotateMin，迁成秒
                 int oldMin = parseBoundedInt(p.getProperty("webShortCodeRotateMin", "3"), 3, 1, 5);
-                webShortCodeRotateSec = parseBoundedInt(Integer.toString(oldMin * 60), 180, 30, 600);
+                webShortCodeRotateSec = parseBoundedInt(Integer.toString(oldMin * 60), 180, 10, 1800);
             }
+            webShortCodeRotateUnit = "min".equals(p.getProperty("webShortCodeRotateUnit", "sec")) ? "min" : "sec";
             webBounceEnabled = Boolean.parseBoolean(p.getProperty("webBounceEnabled", "false"));
             webBounceBase = normalizeBounceBase(p.getProperty("webBounceBase", ""));
             appPinRotate = Boolean.parseBoolean(p.getProperty("appPinRotate", "false"));
@@ -221,6 +226,7 @@ public final class UserConfig {
                 appPinRotateSec = parseBoundedInt(Integer.toString(oldMin * 60), 30, 10, 1800);
             }
             appPinRotateUnit = "min".equals(p.getProperty("appPinRotateUnit", "sec")) ? "min" : "sec";
+            appPinRotateSyncWeb = Boolean.parseBoolean(p.getProperty("appPinRotateSyncWeb", "false"));
             if (customPinEnabled) {
                 appPinRotate = false;
             }
@@ -270,11 +276,13 @@ public final class UserConfig {
             p.setProperty("webShortCodeEnabled", Boolean.toString(webShortCodeEnabled));
             p.setProperty("webShortCodeRotate", Boolean.toString(webShortCodeRotate));
             p.setProperty("webShortCodeRotateSec", Integer.toString(webShortCodeRotateSec));
+            p.setProperty("webShortCodeRotateUnit", webShortCodeRotateUnit);
             p.setProperty("webBounceEnabled", Boolean.toString(webBounceEnabled));
             p.setProperty("webBounceBase", webBounceBase == null ? "" : webBounceBase);
             p.setProperty("appPinRotate", Boolean.toString(appPinRotate));
             p.setProperty("appPinRotateSec", Integer.toString(appPinRotateSec));
             p.setProperty("appPinRotateUnit", appPinRotateUnit);
+            p.setProperty("appPinRotateSyncWeb", Boolean.toString(appPinRotateSyncWeb));
             p.setProperty("clientHost", clientHost == null ? "" : clientHost);
             p.setProperty("clientPort", Integer.toString(clientPort));
             p.setProperty("clientPin", clientPin == null ? "" : clientPin);
@@ -347,11 +355,13 @@ public final class UserConfig {
         webShortCodeEnabled = false;
         webShortCodeRotate = false;
         webShortCodeRotateSec = 180;
+        webShortCodeRotateUnit = "sec";
         webBounceEnabled = false;
         webBounceBase = "";
         appPinRotate = false;
         appPinRotateSec = 30;
         appPinRotateUnit = "sec";
+        appPinRotateSyncWeb = false;
         clientHost = "";
         clientPort = 54300;
         clientPin = "";
@@ -766,11 +776,41 @@ public final class UserConfig {
     }
 
     public static int getWebShortCodeRotateSec() {
-        return webShortCodeRotateSec >= 30 && webShortCodeRotateSec <= 600 ? webShortCodeRotateSec : 180;
+        return webShortCodeRotateSec >= 10 && webShortCodeRotateSec <= 1800 ? webShortCodeRotateSec : 180;
+    }
+
+    public static String getWebShortCodeRotateUnit() {
+        return "min".equals(webShortCodeRotateUnit) ? "min" : "sec";
+    }
+
+    public static void setWebShortCodeRotateUnit(String unit) {
+        String next = "min".equals(unit) ? "min" : "sec";
+        if (next.equals(webShortCodeRotateUnit)) {
+            return;
+        }
+        webShortCodeRotateUnit = next;
+        save();
+    }
+
+    public static boolean isAppPinRotateSyncWeb() {
+        return appPinRotateSyncWeb;
+    }
+
+    public static void setAppPinRotateSyncWeb(boolean v) {
+        if (appPinRotateSyncWeb == v) {
+            return;
+        }
+        appPinRotateSyncWeb = v;
+        save();
+    }
+
+    /** 短码倒计时用的秒数。同步开着时跟 PIN 间隔。 */
+    public static int getWebShortCodePeriodSec() {
+        return appPinRotateSyncWeb ? getAppPinRotateSec() : getWebShortCodeRotateSec();
     }
 
     public static boolean setWebShortCodeRotateSec(int sec) {
-        if (sec < 30 || sec > 600) {
+        if (sec < 10 || sec > 1800) {
             return false;
         }
         if (webShortCodeRotateSec == sec) {
