@@ -950,7 +950,9 @@ public final class WebBridge {
         BufferedImage clipImage = image;
         SwingUtilities.invokeLater(() -> {
             boolean onClip = clipImage != null && PasteUtil.setClipboardImage(clipImage);
-            TextSendMain.noteWeb(onClip ? "收到图片 " + shown + "，已放入剪贴板" : "收到文件 " + shown);
+            TextSendMain.noteWeb(onClip
+                    ? Lang.t("收到图片 ", "Picture ") + shown + Lang.t("，已放入剪贴板", " is on the clipboard")
+                    : Lang.t("收到文件 ", "File ") + shown);
         });
         ex.getResponseHeaders().set("Cache-Control", "no-store");
         ex.sendResponseHeaders(204, -1);
@@ -1145,7 +1147,9 @@ public final class WebBridge {
         BufferedImage clipImage = image;
         SwingUtilities.invokeLater(() -> {
             boolean onClip = clipImage != null && PasteUtil.setClipboardImage(clipImage);
-            TextSendMain.noteWeb(onClip ? "收到图片 " + shown + "，已放入剪贴板" : "收到文件 " + shown);
+            TextSendMain.noteWeb(onClip
+                    ? Lang.t("收到图片 ", "Picture ") + shown + Lang.t("，已放入剪贴板", " is on the clipboard")
+                    : Lang.t("收到文件 ", "File ") + shown);
         });
     }
 
@@ -1342,6 +1346,12 @@ public final class WebBridge {
         if (body == null) {
             text(ex, 500, "missing page");
             return;
+        }
+        if ("index.html".equals(name) && UserConfig.isEnglish()) {
+            String html = new String(body, StandardCharsets.UTF_8)
+                    .replace("lang=\"zh-CN\"", "lang=\"en\"")
+                    .replace("data-lang=\"zh\"", "data-lang=\"en\"");
+            body = html.getBytes(StandardCharsets.UTF_8);
         }
         Headers h = ex.getResponseHeaders();
         h.set("Content-Type", type);

@@ -1,13 +1,12 @@
  # TextSend_Desktop
 
- - Current Version: 5.0.77
+ - Current Version: 5.0.78
 
  ### 传送门
 
  - **Desktop**：[GitHub](https://github.com/rmshadows/TextSend_Desktop) · [Gitee](https://gitee.com/rmshadows/TextSend_Desktop)
  - **Android**：[GitHub](https://github.com/rmshadows/TextSend_Android) · [Gitee](https://gitee.com/rmshadows/TextSend_Android)
  - **uTools**：[GitHub](https://github.com/rmshadows/TextSend_Utool)
- - **iOS**：[GitHub](https://github.com/rmshadows/Textsend_ios)（原生还在做）。电脑「兼容模式」给浏览器收发，不用装 App。
 
  - 帮助你在安卓和电脑之间互传文字，告别传段文字还要打开QQ的生活。
  - 版本/测试平台：Java 17 Swing Linux （Windows 可用打包脚本打 exe，本机未作为主测试平台。macOS 需在对应系统打包）
@@ -24,7 +23,7 @@ TextSend 把文字送进对面正在输入的那个框，同时进剪贴板。�
 | 文字打进当前输入框 | 主用途 | 有短消息，不往当前输入框里打 |
 | 传文件 | 落到下载目录，可续传 | 主用途，接收前先点接受 |
 | 谁能连上 | 扫码或 PIN；开了探测还要本机点允许 | 发现附近设备，接收时点接受 |
-| 系统 | Android、电脑、uTools，以及浏览器兼容模式。iOS 原生还在做 | Android、iOS、Windows、macOS、Linux |
+| 系统 | Android、电脑、uTools，以及浏览器兼容模式 | Android、iOS、Windows、macOS、Linux |
 | 线上怎么保护 | 连上之后是 AES-GCM。点允许时两边做临时密钥交换，并显示同一串核对码 | 每台设备一张自己的证书，整段走 HTTPS |
 
 要打字上屏，用 TextSend。要在各系统之间丢文件、还要 iPhone，用 LocalSend。
@@ -90,7 +89,7 @@ Linux 会多出 `.deb`；Windows 打 `.exe`；macOS 打 `.dmg`。必须在对应
 服务端：
 
 - 启动：左键最多 1 人并开二维码；中键最多 N 人（N 在「设置」，默认 7）；右键启动但不弹二维码。
-- 「设置」：局域网探测、探测口、中键上限、弹出窗口失焦即关（默认开）、授权限流/冷却/黑名单。
+- 「设置」：语言（中文 / English，默认中文，不跟随系统）、局域网探测、探测口、中键上限、弹出窗口失焦即关（默认开）、授权限流/冷却/黑名单。
 - 探测打开后客户端可请求临时授权；主界面「待授权」列表允许/拒绝/拉黑（不弹窗）。两边先显示同一串核对码，对得上再允许；一次性密钥不进网络包。「已连接」可踢下线。
 - 切换：切换到客户端模式。
 
@@ -238,6 +237,12 @@ T  S  D  1  版本 端口54300 名长 「pc」        实例号
 ### 更新日志
 
 5.0.0 起为协议 v1（二进制帧 / AES-GCM / `ts://`），与旧 4.0.x JSON 协议不互通。
+
+- 2026.12.09——5.0.78
+  - **界面语言**：设置「一般」里可切中文 / English。默认中文，不跟随系统。按钮上的「中文」「English」两种语言都这么写，方便切回去
+  - 英文主界面和中文同一行：标题在左，按钮按文字宽度靠右。中文仍是原来的按钮宽度和「置顶小窗」
+  - 帮助、悬停提示、状态栏短句、报错弹窗跟着语言。兼容模式窗口的占位句和 A / B / C 按钮在英文下按文字排开
+  - 兼容网页跟着电脑上的语言，不看手机浏览器的语言
 
 - 2026.11.30——5.0.77
   - **App PIN 周期更换**：默认关；间隔按秒（10–1800，默认 30，界面可换成分钟）；超出范围会提示且不改原值；与固定 PIN 互斥；只换 PIN，长密钥和扫码链接不变；已连接不断开；卡片右上角小号倒计时

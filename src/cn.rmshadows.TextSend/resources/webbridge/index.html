@@ -1,10 +1,11 @@
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="zh-CN" data-lang="zh">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="referrer" content="no-referrer">
-  <title>TextSend 兼容模式</title>
+  <title data-en="TextSend Web">TextSend 兼容模式</title>
+  <script>setTimeout(function () { document.documentElement.classList.add("lang-ready"); }, 2000);</script>
   <style>
     :root {
       --bg: #eef1f6;
@@ -17,6 +18,8 @@
       --danger: #c2413b;
     }
     * { box-sizing: border-box; }
+    html[data-lang="en"] body { visibility: hidden; }
+    html[data-lang="en"].lang-ready body { visibility: visible; }
     body {
       margin: 0;
       background:
@@ -219,7 +222,7 @@
     /* 三个选择钮同一宽高。文件夹必须点在真正的 file 上，否则手机打不开目录。 */
     #pickImg, #pickFile, #pickDir {
       box-sizing: border-box;
-      width: 5.4em;
+      width: 7.2em;
       height: 44px;
       min-height: 44px;
       padding: 0 8px;
@@ -561,77 +564,77 @@
       <div class="brand">
         <h1>TextSend</h1>
         <div class="brand-row">
-          <p id="modeLabel" class="mode">兼容模式</p>
-          <button id="openSettings" class="linkish" type="button">设置</button>
+          <p id="modeLabel" class="mode" data-en="Web">兼容模式</p>
+          <button id="openSettings" class="linkish" type="button" data-en="Settings">设置</button>
         </div>
       </div>
-      <div id="link" class="chip wait">连接中</div>
+      <div id="link" class="chip wait" data-en="Connecting">连接中</div>
     </div>
-    <div id="warn" class="warn">浏览器传文字、图片和文件。只在可信局域网用。中断可续传，单个最大 20GB。</div>
+    <div id="warn" class="warn" data-en="Send text, pictures, and files in the browser. Trusted LAN only. A stopped transfer can resume. 20GB each.">浏览器传文字、图片和文件。只在可信局域网用。中断可续传，单个最大 20GB。</div>
     <div id="gate" class="gate" hidden>
-      <h2>网页短码</h2>
-      <p>在电脑「兼容模式」窗口看 8 位数字，输入后进入。不是 App 的 PIN。</p>
+      <h2 data-en="Short code">网页短码</h2>
+      <p data-en="Read the 8 digits in the Web window on the computer. This is not the app PIN.">在电脑「兼容模式」窗口看 8 位数字，输入后进入。不是 App 的 PIN。</p>
       <div class="gate-row">
-        <input id="gateCode" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="8" autocomplete="one-time-code" placeholder="8 位数字" aria-label="网页短码">
-        <button id="gateGo" type="button">进入</button>
+        <input id="gateCode" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="8" autocomplete="one-time-code" placeholder="8 位数字" aria-label="网页短码" data-en="8 digits" data-en-attr="placeholder" data-aria-en="Short code">
+        <button id="gateGo" type="button" data-en="Enter">进入</button>
       </div>
       <p id="gateErr" class="err"></p>
     </div>
     <div id="caRow" class="ca-row" hidden>
       <div class="ca-bar">
-        <a id="installCa" href="/ca.crt">安装证书</a>
-        <button id="caFold" class="ca-fold" type="button" aria-expanded="false" aria-controls="caSteps">清除证书</button>
-        <span class="ca-note">可选。点一下下载根证书，按手机提示安装并信任。</span>
+        <a id="installCa" href="/ca.crt" data-en="Install cert">安装证书</a>
+        <button id="caFold" class="ca-fold" type="button" aria-expanded="false" aria-controls="caSteps" data-en="Remove cert">清除证书</button>
+        <span class="ca-note" data-en="Optional. Download the root cert, then install and trust it.">可选。点一下下载根证书，按手机提示安装并信任。</span>
       </div>
       <div id="caSteps" class="ca-steps" hidden>
-        <p>已经装进系统的根证书，网页删不掉。名称是 TextSend LAN CA。机型菜单可能略有不同，找到「受信任的凭据」或「描述文件」即可。</p>
-        <p><b>安卓</b>：设置 → 安全和隐私 → 更多安全和隐私 → 加密与凭据 → 受信任的凭据 → 用户 → TextSend LAN CA → 移除。有的手机在「用户凭据」里。</p>
-        <p><b>iPhone</b>：设置 → 通用 → VPN 与设备管理 → TextSend LAN CA → 移除描述文件。再到 设置 → 通用 → 关于本机 → 证书信任设置，确认它已经关掉。</p>
+        <p data-en="A root cert already on the phone cannot be removed from this page. The name is TextSend LAN CA. Menus differ by phone. Look for Trusted credentials or Profiles.">已经装进系统的根证书，网页删不掉。名称是 TextSend LAN CA。机型菜单可能略有不同，找到「受信任的凭据」或「描述文件」即可。</p>
+        <p data-en="Android: Settings → Security and privacy → More security → Encryption and credentials → Trusted credentials → User → TextSend LAN CA → Remove. Some phones list it under User credentials."><b>安卓</b>：设置 → 安全和隐私 → 更多安全和隐私 → 加密与凭据 → 受信任的凭据 → 用户 → TextSend LAN CA → 移除。有的手机在「用户凭据」里。</p>
+        <p data-en="iPhone: Settings → General → VPN and Device Management → TextSend LAN CA → Remove Profile. Then Settings → General → About → Certificate Trust Settings, and turn it off."><b>iPhone</b>：设置 → 通用 → VPN 与设备管理 → TextSend LAN CA → 移除描述文件。再到 设置 → 通用 → 关于本机 → 证书信任设置，确认它已经关掉。</p>
       </div>
     </div>
     <p id="status"></p>
     <div class="grid">
       <section class="card" id="sendCard">
         <h2 id="sendTitle">发给电脑</h2>
-        <textarea id="box" autocomplete="off" placeholder="输入文字后点「发送文字」。图片和文件可以直接拖进这个框，或拖到下面的区域。"></textarea>
+        <textarea id="box" autocomplete="off" placeholder="输入文字后点「发送文字」。图片和文件可以直接拖进这个框，或拖到下面的区域。" data-en="Type here, then tap Send text. Drop pictures and files into this box, or onto the area below." data-en-attr="placeholder"></textarea>
         <div class="tools">
-          <button id="send" type="button">发送文字</button>
-          <button id="pickImg" class="ghost" type="button">图片</button>
-          <button id="pickFile" class="ghost" type="button">文件</button>
-          <label id="pickDir" class="ghost pick-hit">文件夹<input id="inDir" type="file" webkitdirectory multiple directory></label>
+          <button id="send" type="button" data-en="Send text">发送文字</button>
+          <button id="pickImg" class="ghost" type="button" data-en="Photo">图片</button>
+          <button id="pickFile" class="ghost" type="button" data-en="File">文件</button>
+          <label id="pickDir" class="ghost pick-hit"><span data-en="Folder">文件夹</span><input id="inDir" type="file" webkitdirectory multiple directory></label>
         </div>
-        <p class="gesture">右下角圆点：点一下出菜单，长按发送文字。手指移动是拖动。选文件夹时先点进目标文件夹，再点底部的「使用此文件夹」。</p>
-        <div id="dropzone" class="dropzone" role="button" tabindex="0">拖到这里，或直接拖进上面的输入框。松开后加入待发</div>
+        <p class="gesture" data-en="The dot at the lower right: tap for the menu, hold to send the text. Moving your finger drags it. To pick a folder, open it first, then tap Use This Folder.">右下角圆点：点一下出菜单，长按发送文字。手指移动是拖动。选文件夹时先点进目标文件夹，再点底部的「使用此文件夹」。</p>
+        <div id="dropzone" class="dropzone" role="button" tabindex="0" data-en="Drop here, or into the box above. They join the queue when you let go.">拖到这里，或直接拖进上面的输入框。松开后加入待发</div>
         <input id="inImg" class="sr-only" type="file" accept="image/*" multiple>
         <input id="inFile" class="sr-only" type="file" multiple>
         <div id="pendingBox" class="pending" hidden>
-          <h2>待发文件（<span id="pendingCount">0</span>）</h2>
+          <h2><span data-en="Queued (">待发文件（</span><span id="pendingCount">0</span><span data-en=")">）</span></h2>
           <div id="pendingList"></div>
           <div class="tools">
-            <button id="sendPending" type="button">发送待发</button>
-            <button id="clearPending" class="ghost" type="button">清空</button>
+            <button id="sendPending" type="button" data-en="Send queue">发送待发</button>
+            <button id="clearPending" class="ghost" type="button" data-en="Clear">清空</button>
           </div>
           <div id="progressWrap" class="progress-wrap">
             <div class="progress-bar"><i id="progressBar"></i></div>
             <p id="progressText" class="progress-text"></p>
             <div class="progress-actions">
-              <button id="stopSend" class="stop" type="button">停止传输</button>
+              <button id="stopSend" class="stop" type="button" data-en="Stop">停止传输</button>
             </div>
           </div>
         </div>
-        <h2 class="sent-title">已发出</h2>
-        <p id="sentEmpty" class="empty">还没有</p>
+        <h2 class="sent-title" data-en="Sent">已发出</h2>
+        <p id="sentEmpty" class="empty" data-en="Nothing yet">还没有</p>
         <div id="sent"></div>
       </section>
       <section class="card" id="inCard">
         <h2 id="inTitle">电脑发来的</h2>
         <div class="tools in-tools">
-          <button id="dlSelected" class="ghost" type="button">下载选中</button>
-          <button id="dlAll" class="ghost" type="button">全部下载</button>
-          <button id="stopIn" class="stop" type="button" hidden>停止下载</button>
-          <button id="clearIn" class="ghost" type="button">清空</button>
+          <button id="dlSelected" class="ghost" type="button" data-en="Download selected">下载选中</button>
+          <button id="dlAll" class="ghost" type="button" data-en="Download all">全部下载</button>
+          <button id="stopIn" class="stop" type="button" hidden data-en="Stop">停止下载</button>
+          <button id="clearIn" class="ghost" type="button" data-en="Clear">清空</button>
         </div>
-        <p id="empty" class="empty">还没有</p>
+        <p id="empty" class="empty" data-en="Nothing yet">还没有</p>
         <div id="incoming"></div>
       </section>
     </div>
@@ -639,25 +642,25 @@
   </div>
   <div id="settings" class="sheet" hidden>
     <div class="sheet-card" role="dialog" aria-labelledby="settingsTitle">
-      <h2 id="settingsTitle">设置</h2>
-      <label class="check"><input id="optFloat" type="checkbox" checked> 显示悬浮状态点</label>
-      <p class="hint">点一下弹出「发送」和「固定」。长按发送输入框里的文字。手指一动就是拖动，不会发出去。</p>
-      <label class="check"><input id="optDlPrompt" type="checkbox"> 接收完成后弹出下载框</label>
-      <label class="check"><input id="optZoom" type="checkbox"> 禁止页面缩放</label>
-      <p class="hint">点一下固定当前大小。圆点菜单里的「固定」是同一个开关。</p>
+      <h2 id="settingsTitle" data-en="Settings">设置</h2>
+      <label class="check"><input id="optFloat" type="checkbox" checked> <span data-en="Show the status dot">显示悬浮状态点</span></label>
+      <p class="hint" data-en="Tap for Send and Lock. Hold to send the text in the box. If your finger moves, it drags and does not send.">点一下弹出「发送」和「固定」。长按发送输入框里的文字。手指一动就是拖动，不会发出去。</p>
+      <label class="check"><input id="optDlPrompt" type="checkbox"> <span data-en="Ask to save when a file arrives">接收完成后弹出下载框</span></label>
+      <label class="check"><input id="optZoom" type="checkbox"> <span data-en="Stop the page from zooming">禁止页面缩放</span></label>
+      <p class="hint" data-en="Tap to lock the current size. Lock in the dot menu is the same switch.">点一下固定当前大小。圆点菜单里的「固定」是同一个开关。</p>
       <p id="dlHint" class="hint">电脑发来的文件收完后，交给浏览器保存。关掉则点「保存」再放进下载目录。</p>
       <p id="verLine" class="ver">电脑端 —</p>
-      <button id="closeSettings" type="button">完成</button>
+      <button id="closeSettings" type="button" data-en="Done">完成</button>
     </div>
   </div>
   <div id="floatDock" class="float-dock">
     <div id="floatMenu" class="float-menu" hidden>
-      <button id="floatSend" type="button">发送</button>
-      <button id="floatLock" class="float-lock" type="button" aria-pressed="false">固定</button>
-      <p>长按圆点直接发送</p>
+      <button id="floatSend" type="button" data-en="Send">发送</button>
+      <button id="floatLock" class="float-lock" type="button" aria-pressed="false" data-en="Lock">固定</button>
+      <p data-en="Hold the dot to send">长按圆点直接发送</p>
     </div>
     <div id="floatDot" class="float-dot wait solo" hidden>
-      <button id="floatMain" type="button" aria-label="连接状态"><i></i><span id="floatText" hidden></span></button>
+      <button id="floatMain" type="button" aria-label="连接状态" data-en="Connection" data-en-attr="aria-label"><i></i><span id="floatText" hidden></span></button>
     </div>
   </div>
   <script src="/bridge.js"></script>

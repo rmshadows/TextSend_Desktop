@@ -5,16 +5,42 @@
 (function (root) {
   "use strict";
 
-  var hostWord = "电脑";
+  var EN = typeof document !== "undefined" && document.documentElement.getAttribute("data-lang") === "en";
+  function t(zh, en) { return EN ? en : zh; }
+  function th(zh, en) { return (EN ? en : zh).split("{h}").join(hostWord); }
+  var hostWord = t("电脑", "computer");
+  var modeKind = "web";
   function applyHost(name) {
-    if (name) hostWord = String(name);
+    if (name === "手机") hostWord = t("手机", "phone");
+    else if (name === "电脑") hostWord = t("电脑", "computer");
+    else if (name) hostWord = String(name);
     var sendTitle = document.getElementById("sendTitle");
-    if (sendTitle) sendTitle.textContent = "发给" + hostWord;
+    if (sendTitle) sendTitle.textContent = EN ? ("To the " + hostWord) : ("发给" + hostWord);
     var inTitle = document.getElementById("inTitle");
-    if (inTitle) inTitle.textContent = hostWord + "发来的";
+    if (inTitle) inTitle.textContent = EN ? ("From the " + hostWord) : (hostWord + "发来的");
     var hint = document.getElementById("dlHint");
-    if (hint) hint.textContent = hostWord + "发来的文件收完后，交给浏览器保存。关掉则点「保存」再放进下载目录。";
+    if (hint) hint.textContent = EN
+      ? ("When a file from the " + hostWord + " finishes, the browser saves it. Turn this off to tap Save.")
+      : (hostWord + "发来的文件收完后，交给浏览器保存。关掉则点「保存」再放进下载目录。");
   }
+  function applyStatic() {
+    if (typeof document === "undefined") return;
+    var nodes = document.querySelectorAll("[data-en]");
+    for (var i = 0; i < nodes.length; i++) {
+      var el = nodes[i];
+      if (EN) {
+        var val = el.getAttribute("data-en");
+        var attr = el.getAttribute("data-en-attr");
+        if (el.tagName === "TITLE") document.title = val;
+        else if (attr) el.setAttribute(attr, val);
+        else el.textContent = val;
+        var aria = el.getAttribute("data-aria-en");
+        if (aria) el.setAttribute("aria-label", aria);
+      }
+    }
+    document.documentElement.classList.add("lang-ready");
+  }
+  if (typeof document !== "undefined") applyStatic();
 
 
   var INFO = "textsend-webbridge-v1";
@@ -492,7 +518,7 @@
     }
     var btn = document.getElementById("floatLock");
     if (btn) {
-      btn.textContent = on ? "已固定" : "固定";
+      btn.textContent = on ? t("已固定", "Locked") : t("固定", "Lock");
       btn.setAttribute("aria-pressed", on ? "true" : "false");
     }
     var box = document.getElementById("optZoom");
@@ -557,26 +583,29 @@
     if (floatBusy && progAway) kind = "busy";
     var text = "";
     if (floatBusy && progAway) text = Math.round(floatPct || 0) + "%";
-    else if (away && kind === "down") text = "重连中";
-    else if (away && kind === "dead") text = "未连接";
-    else if (away && kind === "wait") text = "连接中";
+    else if (away && kind === "down") text = t("重连中", "Reconnecting");
+    else if (away && kind === "dead") text = t("未连接", "Not connected");
+    else if (away && kind === "wait") text = t("连接中", "Connecting");
     var solo = !text;
     dot.className = "float-dot " + kind + (solo ? " solo" : "") + (dot.classList.contains("dragging") ? " dragging" : "");
     if (label) {
       label.textContent = text;
       label.hidden = !text;
     }
-    if (main) main.setAttribute("aria-label", text || (kind === "ok" ? "已连接" : "连接状态"));
+    if (main) main.setAttribute("aria-label", text || (kind === "ok" ? t("已连接", "Connected") : t("连接状态", "Connection")));
     placeFloat();
   }
   function showAppVersion(ver) {
     if (!ver) return;
     var line = document.getElementById("verLine");
-    if (line) line.textContent = hostWord + "端 " + ver;
+    if (line) {
+      var who = hostWord.charAt(0).toUpperCase() + hostWord.slice(1);
+      line.textContent = EN ? (who + " · " + ver) : (hostWord + "端 " + ver);
+    }
     var mode = document.getElementById("modeLabel");
     if (!mode) return;
-    var base = mode.textContent.indexOf("未加密") >= 0 ? "兼容 · 未加密"
-      : (mode.textContent.indexOf("证书") >= 0 ? "兼容 · 证书" : "兼容模式");
+    var base = modeKind === "open" ? t("兼容 · 未加密", "Web · plain")
+      : (modeKind === "cert" ? t("兼容 · 证书", "Web · cert") : t("兼容模式", "Web"));
     mode.textContent = base + " · " + ver;
   }
   function noteProgress(on, pct) {
@@ -610,19 +639,19 @@
     var btn = document.createElement("button");
     btn.type = "button";
     btn.className = "ghost";
-    btn.textContent = "复制";
+    btn.textContent = t("复制", "Copy");
     btn.addEventListener("click", function () {
       var ok = copyText(text);
       if (!ok && window.isSecureContext && navigator.clipboard && navigator.clipboard.writeText) {
         navigator.clipboard.writeText(String(text)).then(function () {
-          btn.textContent = "已复制";
+          btn.textContent = t("已复制", "Copied");
         }).catch(function () {
-          btn.textContent = "长按复制";
+          btn.textContent = t("长按复制", "Hold to copy");
         });
       } else {
-        btn.textContent = ok ? "已复制" : "长按复制";
+        btn.textContent = ok ? t("已复制", "Copied") : t("长按复制", "Hold to copy");
       }
-      setTimeout(function () { btn.textContent = "复制"; }, 1200);
+      setTimeout(function () { btn.textContent = t("复制", "Copy"); }, 1200);
     });
     main.appendChild(when);
     main.appendChild(pre);
@@ -698,13 +727,13 @@
     var keyB64 = new URLSearchParams(hash).get("k") || "";
     var modeA = modeHint === "A" || (!!token && !keyB64);
     function showDeadNeedQr() {
-      setLink("dead", "未连接");
+      setLink("dead", t("未连接", "Not connected"));
       sendBtn.disabled = true;
       box.disabled = true;
       lockPicks(true);
       status.textContent = modeA
-        ? ("请用" + hostWord + "上「A 明文」二维码打开，不要手打地址。")
-        : ("请用" + hostWord + "上「兼容模式」的二维码打开，或在设置里开启「允许短码进页」。");
+        ? th("请用{h}上「A 明文」二维码打开，不要手打地址。", "Open the A plain QR on the {h}. Do not type the address.")
+        : th("请用{h}上「兼容模式」的二维码打开，或在设置里开启「允许短码进页」。", "Open the Web QR on the {h}, or turn on short-code entry in settings.");
     }
     function showShortGate() {
       var gate = document.getElementById("gate");
@@ -715,8 +744,8 @@
       if (grid) grid.hidden = true;
       if (warnEl) warnEl.hidden = true;
       if (gate) gate.hidden = false;
-      setLink("wait", "输入短码");
-      status.textContent = "在" + hostWord + "「兼容模式」窗口查看网页短码。";
+      setLink("wait", t("输入短码", "Enter code"));
+      status.textContent = th("在{h}「兼容模式」窗口查看网页短码。", "Read the short code in the Web window on the {h}.");
       sendBtn.disabled = true;
       box.disabled = true;
       lockPicks(true);
@@ -727,11 +756,11 @@
         var code = (gateCode && gateCode.value || "").replace(/\D/g, "");
         if (gateCode) gateCode.value = code;
         if (code.length !== 8) {
-          setErr("请输入 8 位数字");
+          setErr(t("请输入 8 位数字", "Enter 8 digits."));
           return;
         }
         if (gateGo) gateGo.disabled = true;
-        setErr("正在进入…");
+        setErr(t("正在进入…", "Entering…"));
         fetch("/api/claim", {
           method: "POST",
           headers: { "Content-Type": "application/json; charset=utf-8" },
@@ -745,33 +774,33 @@
           if (res.status === 200) {
             var info;
             try { info = JSON.parse(res.text || "{}"); }
-            catch (e) { throw new Error("响应无效"); }
-            if (!info.url) throw new Error("没有链接");
+            catch (e) { throw new Error(t("响应无效", "Bad response")); }
+            if (!info.url) throw new Error(t("没有链接", "No link"));
             location.replace(info.url);
             return;
           }
           if (gateGo) gateGo.disabled = false;
           if (res.status === 403) {
-            setErr("错码过多，此地址已被拉黑。请在" + hostWord + "设置里从兼容模式黑名单移除。");
-            setLink("dead", "已拉黑");
+            setErr(th("错码过多，此地址已被拉黑。请在{h}设置里从兼容模式黑名单移除。", "Too many wrong codes. This address is blocked. Remove it from the web blocklist on the {h}."));
+            setLink("dead", t("已拉黑", "Blocked"));
             return;
           }
           if (res.status === 404) {
-            setErr("短码进页未开启。请扫码，或在" + hostWord + "设置里打开「允许短码进页」。");
+            setErr(th("短码进页未开启。请扫码，或在{h}设置里打开「允许短码进页」。", "Short-code entry is off. Scan the QR, or turn it on in settings on the {h}."));
             return;
           }
           if (res.status === 503) {
-            setErr("会话已过期。请在" + hostWord + "上点「刷新会话」后再试。");
+            setErr(th("会话已过期。请在{h}上点「刷新会话」后再试。", "Session expired. Refresh it on the {h} and try again."));
             return;
           }
           if (res.status === 401) {
-            setErr("短码不对，请重试。");
+            setErr(t("短码不对，请重试。", "Wrong code. Try again."));
             return;
           }
-          setErr("无法进入（" + res.status + "）");
+          setErr(t("无法进入（", "Could not enter (") + res.status + ")");
         }).catch(function (err) {
           if (gateGo) gateGo.disabled = false;
-          setErr((err && err.message) || "网络错误");
+          setErr((err && err.message) || t("网络错误", "Network error"));
         });
       }
       if (gateGo) gateGo.addEventListener("click", submit);
@@ -804,17 +833,18 @@
     }
     if (modeA) {
       var modeLabel = document.getElementById("modeLabel");
-      if (modeLabel) modeLabel.textContent = "兼容 · 未加密";
+      modeKind = "open";
+      if (modeLabel) modeLabel.textContent = t("兼容 · 未加密", "Web · plain");
       if (warnEl) {
         warnEl.className = "warn danger";
-        warnEl.innerHTML = "<b>未加密。</b>同一局域网的人可能看到内容。要加密请扫" + hostWord + "上的 B。";
+        warnEl.innerHTML = th("<b>未加密。</b>同一局域网的人可能看到内容。要加密请扫{h}上的 B。", "<b>Not encrypted.</b> People on the same LAN may see this. Scan B on the {h} for encryption.");
       }
     } else {
       try {
         selfTest();
       } catch (e) {
-        status.textContent = "页面加密自检失败，请重新从" + hostWord + "打开。";
-        setLink("dead", "页面不可用");
+        status.textContent = th("页面加密自检失败，请重新从{h}打开。", "This page failed its encryption check. Open it again from the {h}.");
+        setLink("dead", t("页面不可用", "Page unavailable"));
         sendBtn.disabled = true;
         box.disabled = true;
         lockPicks(true);
@@ -822,7 +852,8 @@
       }
       if (location.protocol === "https:") {
         var tlsLabel = document.getElementById("modeLabel");
-        if (tlsLabel) tlsLabel.textContent = "兼容 · 证书";
+        modeKind = "cert";
+        if (tlsLabel) tlsLabel.textContent = t("兼容 · 证书", "Web · cert");
       }
       if (location.protocol === "https:") {
         var caRow = document.getElementById("caRow");
@@ -834,7 +865,7 @@
       }
     }
     if (onIos && location.protocol === "http:" && warnEl) {
-      var iosTip = "iPhone/iPad 会提示「不安全」。点继续访问即可；要少弹窗，请在" + hostWord + "上改用 C 证书模式并安装根证书。";
+      var iosTip = th("iPhone/iPad 会提示「不安全」。点继续访问即可；要少弹窗，请在{h}上改用 C 证书模式并安装根证书。", "iPhone and iPad say this is not private. Tap to continue. For fewer warnings, use C cert on the {h} and install the root cert.");
       if (warnEl.innerHTML) warnEl.innerHTML += "<br>" + iosTip;
       else {
         warnEl.className = "warn danger";
@@ -848,8 +879,8 @@
         if (ikm.length !== 32) throw new Error("key");
         key = hkdf(ikm, new TextEncoder().encode(sid), INFO, 32);
       } catch (e) {
-        status.textContent = "密钥无效，请重新扫码。";
-        setLink("dead", "密钥无效");
+        status.textContent = t("密钥无效，请重新扫码。", "The key is invalid. Scan again.");
+        setLink("dead", t("密钥无效", "Invalid key"));
         sendBtn.disabled = true;
         box.disabled = true;
         lockPicks(true);
@@ -866,7 +897,7 @@
       if (modeA) h["Authorization"] = "Bearer " + token;
       return h;
     }
-    setLink("wait", "连接中");
+    setLink("wait", t("连接中", "Connecting"));
     var dropped = false;
     function markDown(text) {
       dropped = true;
@@ -925,7 +956,7 @@
           downTimer = null;
         }
         dropped = false;
-        setLink("ok", "已连接");
+        setLink("ok", t("已连接", "Connected"));
         pullMeta();
         pullOutbox();
       };
@@ -942,23 +973,23 @@
           else if (msg && msg.type === "file" && msg.id) addIncomingFile(msg);
           else if (msg && msg.type === "file-gone" && msg.id) removeIncomingFile(msg.id);
           else if (msg && msg.type === "file-clear") clearIncomingFiles();
-          if (!dropped) setLink("ok", "已连接");
+          if (!dropped) setLink("ok", t("已连接", "Connected"));
         } catch (e) {
           status.textContent = modeA
-            ? "有一条下行读不了。会话可能已换，请重新扫码。"
-            : "有一条下行解不开。会话可能已换，请重新扫码。";
+            ? t("有一条下行读不了。会话可能已换，请重新扫码。", "One incoming item could not be read. The session may have changed. Scan again.")
+            : t("有一条下行解不开。会话可能已换，请重新扫码。", "One incoming item could not be opened. The session may have changed. Scan again.");
         }
       });
       stream.addEventListener("bye", function () {
         if (stream !== es) return;
         try { stream.close(); } catch (err) {}
-        markDead("会话已失效，请重新扫码");
+        markDead(t("会话已失效，请重新扫码", "Session expired. Scan again."));
       });
       stream.onerror = function () {
         if (stream !== es) return;
         if (document.visibilityState === "hidden") return;
         if (stream.readyState === EventSource.CLOSED) {
-          markDead("和" + hostWord + "断开了");
+          markDead(th("和{h}断开了", "Disconnected from the {h}"));
           return;
         }
         if (downTimer) return;
@@ -966,16 +997,16 @@
           downTimer = null;
           if (!es || es.readyState === EventSource.OPEN) return;
           if (document.visibilityState === "hidden") return;
-          markDown("和" + hostWord + "断开了，正在重连");
+          markDown(th("和{h}断开了，正在重连", "Disconnected from the {h}. Reconnecting"));
           fetch("/api/meta?" + qAuth(), { cache: "no-store", headers: authHeaders() }).then(function (r) {
             if (r.status === 401) {
               if (es) {
                 try { es.close(); } catch (err) {}
               }
-              markDead("会话已失效，请重新扫码");
+              markDead(t("会话已失效，请重新扫码", "Session expired. Scan again."));
             }
           }).catch(function () {
-            markDown("和" + hostWord + "断开了，正在重连");
+            markDown(th("和{h}断开了，正在重连", "Disconnected from the {h}. Reconnecting"));
           });
         }, 700);
       };
@@ -1015,7 +1046,7 @@
       var text = box.value;
       if (!text) return;
       if (new TextEncoder().encode(text).length > 65536) {
-        status.textContent = "文字超过 64KB";
+        status.textContent = t("文字超过 64KB", "Text is over 64KB.");
         return;
       }
       sendBtn.disabled = true;
@@ -1037,7 +1068,7 @@
           body = seal(key, new TextEncoder().encode(payload));
         } catch (e) {
           sendBtn.disabled = false;
-          status.textContent = "加密失败";
+          status.textContent = t("加密失败", "Encryption failed");
           return;
         }
         headers = { "Content-Type": "application/octet-stream" };
@@ -1049,16 +1080,16 @@
       }).then(function (res) {
         if (res.status === 204) {
           box.value = "";
-          status.textContent = "已发到" + hostWord;
+          status.textContent = th("已发到{h}", "Sent to the {h}");
           addSent(text, sentAt);
         } else if (res.status === 401) {
-          status.textContent = "会话已失效，请重新扫码。";
+          status.textContent = t("会话已失效，请重新扫码。", "Session expired. Scan again.");
         } else {
-          status.textContent = "发送失败（" + res.status + "）";
+          status.textContent = t("发送失败（", "Send failed (") + res.status + ")";
         }
       }).catch(function () {
-        status.textContent = "发送失败";
-        markDown("和" + hostWord + "断开了，正在重连");
+        status.textContent = t("发送失败", "Send failed");
+        markDown(th("和{h}断开了，正在重连", "Disconnected from the {h}. Reconnecting"));
       }).then(function () {
         sendBtn.disabled = false;
       });
@@ -1096,19 +1127,19 @@
     }
     function fmtEta(sec) {
       sec = Math.max(0, Math.round(sec));
-      if (sec < 60) return sec + " 秒";
+      if (sec < 60) return sec + t(" 秒", "s");
       var m = Math.floor(sec / 60);
       var s = sec % 60;
-      if (m < 60) return m + " 分 " + (s < 10 ? "0" : "") + s + " 秒";
+      if (m < 60) return m + t(" 分 ", "m ") + (s < 10 ? "0" : "") + s + t(" 秒", "s");
       var h = Math.floor(m / 60);
-      return h + " 小时 " + (m % 60) + " 分";
+      return h + t(" 小时 ", "h ") + (m % 60) + t(" 分", "m");
     }
     function jobLabel(job) {
       var file = job.file;
-      var fallback = file.type === "image/jpeg" ? "粘贴.jpg"
-        : file.type === "image/gif" ? "粘贴.gif"
-        : file.type === "image/webp" ? "粘贴.webp"
-        : (file.type && file.type.indexOf("image/") === 0 ? "粘贴.png" : "file");
+      var fallback = file.type === "image/jpeg" ? t("粘贴.jpg", "paste.jpg")
+        : file.type === "image/gif" ? t("粘贴.gif", "paste.gif")
+        : file.type === "image/webp" ? t("粘贴.webp", "paste.webp")
+        : (file.type && file.type.indexOf("image/") === 0 ? t("粘贴.png", "paste.png") : "file");
       return file.webkitRelativePath || file.name || fallback;
     }
     function setProgress(on, pct, text) {
@@ -1142,13 +1173,13 @@
           meta.textContent = fmtSize(job.file.size || 0);
           var rm = document.createElement("button");
           rm.type = "button";
-          rm.textContent = "移除";
+          rm.textContent = t("移除", "Remove");
           rm.disabled = fileBusy;
           rm.addEventListener("click", function () {
             if (fileBusy) return;
             pending.splice(idx, 1);
             renderPending();
-            status.textContent = pending.length ? ("待发 " + pending.length + " 个") : "";
+            status.textContent = pending.length ? (t("待发 ", "Queued ") + pending.length) : "";
           });
           row.appendChild(name);
           row.appendChild(meta);
@@ -1166,7 +1197,7 @@
     function postBody(url, body, onProg, seq) {
       return new Promise(function (resolve, reject) {
         if (stopAsked || (seq != null && seq !== sendSeq)) {
-          reject(new Error("已取消"));
+          reject(new Error(t("已取消", "Cancelled")));
           return;
         }
         var xhr = new XMLHttpRequest();
@@ -1196,9 +1227,9 @@
           clear();
           resolve({ status: xhr.status, text: xhr.responseText || "" });
         };
-        xhr.onerror = function () { clear(); reject(new Error("网络错误")); };
-        xhr.ontimeout = function () { clear(); reject(new Error("传输超时，请重试")); };
-        xhr.onabort = function () { clear(); reject(new Error("已取消")); };
+        xhr.onerror = function () { clear(); reject(new Error(t("网络错误", "Network error"))); };
+        xhr.ontimeout = function () { clear(); reject(new Error(t("传输超时，请重试", "Timed out. Try again."))); };
+        xhr.onabort = function () { clear(); reject(new Error(t("已取消", "Cancelled"))); };
         xhr.send(body);
       });
     }
@@ -1211,7 +1242,7 @@
       return new Promise(function (resolve, reject) {
         setTimeout(function () {
           try { resolve(seal(key, plain)); }
-          catch (err) { reject(new Error("加密失败")); }
+          catch (err) { reject(new Error(t("加密失败", "Encryption failed"))); }
         }, 0);
       });
     }
@@ -1366,18 +1397,18 @@
       if (!btn) return;
       var id = card._item && card._item.id;
       if (dlBusy && id && id === dlCurrentId) {
-        btn.textContent = "停止";
+        btn.textContent = t("停止", "Stop");
         btn.className = "stop";
         btn.disabled = false;
         return;
       }
       if (card._blob) {
-        btn.textContent = "保存";
+        btn.textContent = t("保存", "Save");
         btn.className = "ghost";
         btn.disabled = !alive || dlBusy;
         return;
       }
-      btn.textContent = "下载";
+      btn.textContent = t("下载", "Download");
       btn.className = "ghost";
       btn.disabled = !alive || dlBusy;
     }
@@ -1415,7 +1446,7 @@
       return new Promise(function (resolve, reject) {
         setTimeout(function () {
           try { resolve(open(key, sealed)); }
-          catch (err) { reject(new Error("解不开")); }
+          catch (err) { reject(new Error(t("解不开", "Could not open"))); }
         }, 0);
       });
     }
@@ -1465,8 +1496,8 @@
         headers: authHeaders(),
         signal: signal
       }).then(function (r) {
-        if (r.status === 404) throw new Error("文件已不在" + hostWord + "上");
-        if (!r.ok) throw new Error("下载失败");
+        if (r.status === 404) throw new Error(th("文件已不在{h}上", "The file is no longer on the {h}"));
+        if (!r.ok) throw new Error(t("下载失败", "Download failed"));
         return r.arrayBuffer();
       }).then(function (buf) {
         return openOrRaw(new Uint8Array(buf));
@@ -1480,7 +1511,7 @@
         function die(err) {
           if (failed) return;
           failed = true;
-          reject(err || new DOMException("已停止", "AbortError"));
+          reject(err || new DOMException(t("已停止", "Stopped"), "AbortError"));
         }
         if (signal) {
           if (signal.aborted) {
@@ -1547,7 +1578,7 @@
       setTimeout(function () { URL.revokeObjectURL(url); }, 60000);
     }
     function isAbort(err) {
-      return !!(err && (err.name === "AbortError" || err.message === "已停止"));
+      return !!(err && (err.name === "AbortError" || err.message === t("已停止", "Stopped")));
     }
     function downloadItems(items) {
       if (!items || !items.length || dlBusy || !alive) return;
@@ -1570,36 +1601,36 @@
         if (i >= items.length) {
           finish();
           status.textContent = floatPrefs.dlPrompt
-            ? "已接收 " + items.length + " 个"
-            : "已接收 " + items.length + " 个，点保存";
+            ? t("已接收 ", "Received ") + items.length
+            : t("已接收 ", "Received ") + items.length + t(" 个，点保存", ". Tap Save");
           return;
         }
         var it = items[i++];
         dlCurrentId = it.id;
         paintInTools();
-        setNote(cardOf(it.id), "下载中");
+        setNote(cardOf(it.id), t("下载中", "Downloading"));
         pullFile(it, function (done, total) {
-          setNote(cardOf(it.id), "下载 " + fmtSize(done) + " / " + fmtSize(total));
+          setNote(cardOf(it.id), t("下载 ", "Download ") + fmtSize(done) + " / " + fmtSize(total));
         }, signal).then(function (blob) {
           if (signal.aborted) return;
           var card = cardOf(it.id);
           if (card) card._blob = blob;
           if (floatPrefs.dlPrompt) {
             anchorDownload(blob, it.name);
-            setNote(card, "已交给浏览器保存");
+            setNote(card, t("已交给浏览器保存", "Handed to the browser"));
           } else {
-            setNote(card, "已接收，点保存");
+            setNote(card, t("已接收，点保存", "Received. Tap Save"));
           }
           setTimeout(next, 200);
         }).catch(function (err) {
           if (isAbort(err) || signal.aborted) {
-            setNote(cardOf(it.id), "已停止");
-            status.textContent = "已停止";
+            setNote(cardOf(it.id), t("已停止", "Stopped"));
+            status.textContent = t("已停止", "Stopped");
             finish();
             return;
           }
-          setNote(cardOf(it.id), (err && err.message) || "下载失败");
-          status.textContent = (err && err.message) || "下载失败";
+          setNote(cardOf(it.id), (err && err.message) || t("下载失败", "Download failed"));
+          status.textContent = (err && err.message) || t("下载失败", "Download failed");
           finish();
         });
       }
@@ -1655,7 +1686,7 @@
       var btn = document.createElement("button");
       btn.type = "button";
       btn.className = "ghost";
-      btn.textContent = "下载";
+      btn.textContent = t("下载", "Download");
       box._btn = btn;
       btn.addEventListener("click", function () {
         if (dlBusy && dlCurrentId === item.id) {
@@ -1664,7 +1695,7 @@
         }
         if (box._blob) {
           anchorDownload(box._blob, item.name);
-          setNote(box, "已保存");
+          setNote(box, t("已保存", "Saved"));
           return;
         }
         downloadItems([item]);
@@ -1676,7 +1707,7 @@
       syncEmpty();
       paintInTools();
       if (item.kind === "image" && item.size > 0 && item.size <= PREVIEW_MAX) {
-        setNote(box, "预览中");
+        setNote(box, t("预览中", "Preview"));
         pullFile(item, null).then(function (blob) {
           if (!box.isConnected) return;
           var url = URL.createObjectURL(blob);
@@ -1685,10 +1716,10 @@
           box._preview = url;
           setNote(box, "");
         }).catch(function () {
-          setNote(box, "预览失败，可下载");
+          setNote(box, t("预览失败，可下载", "Preview failed. You can download it."));
         });
       } else if (item.kind === "image") {
-        setNote(box, "图片较大，请下载后查看");
+        setNote(box, t("图片较大，请下载后查看", "This picture is large. Download it to view."));
       }
     }
     function removeIncomingFile(id) {
@@ -1716,10 +1747,10 @@
     if (clearInBtn) clearInBtn.addEventListener("click", function () {
       if (!alive || dlBusy) return;
       fetch("/api/out/clear?" + qAuth(), { method: "POST", headers: authHeaders() }).then(function (r) {
-        if (!r.ok) throw new Error("清空失败");
+        if (!r.ok) throw new Error(t("清空失败", "Could not clear"));
         clearIncomingFiles();
       }).catch(function (err) {
-        status.textContent = (err && err.message) || "清空失败";
+        status.textContent = (err && err.message) || t("清空失败", "Could not clear");
       });
     });
     paintInTools();
@@ -1732,7 +1763,7 @@
           if (settled) return;
           settled = true;
           try { reader.abort(); } catch (e) {}
-          reject(new Error("读文件超时（iCloud 照片请先下载到本机再传）"));
+          reject(new Error(t("读文件超时（iCloud 照片请先下载到本机再传）", "Reading the file timed out. Download iCloud photos onto the phone first.")));
         }, onIos ? 45000 : 120000);
         reader.onload = function () {
           if (settled) return;
@@ -1744,13 +1775,13 @@
           if (settled) return;
           settled = true;
           clearTimeout(timer);
-          reject(new Error("读不到文件"));
+          reject(new Error(t("读不到文件", "Could not read the file.")));
         };
         reader.onabort = function () {
           if (settled) return;
           settled = true;
           clearTimeout(timer);
-          reject(new Error("读文件已取消"));
+          reject(new Error(t("读文件已取消", "Reading the file was cancelled.")));
         };
         reader.readAsArrayBuffer(blob);
       });
@@ -1778,7 +1809,7 @@
     }
     function postRetry(url, body, onProg, tries, seq) {
       return postBody(url, body, onProg, seq).catch(function (err) {
-        if (stopAsked || (seq != null && seq !== sendSeq) || (err && err.message === "已取消")) throw err;
+        if (stopAsked || (seq != null && seq !== sendSeq) || (err && err.message === t("已取消", "Cancelled"))) throw err;
         if (tries <= 0) throw err;
         return new Promise(function (r) { setTimeout(r, 500); }).then(function () {
           return postRetry(url, body, onProg, tries - 1, seq);
@@ -1788,10 +1819,10 @@
     function uploadOne(job, index, total, seq) {
       ensurePool();
       var file = job.file;
-      var fallback = file.type === "image/jpeg" ? "粘贴.jpg"
-        : file.type === "image/gif" ? "粘贴.gif"
-        : file.type === "image/webp" ? "粘贴.webp"
-        : (file.type && file.type.indexOf("image/") === 0 ? "粘贴.png" : "file");
+      var fallback = file.type === "image/jpeg" ? t("粘贴.jpg", "paste.jpg")
+        : file.type === "image/gif" ? t("粘贴.gif", "paste.gif")
+        : file.type === "image/webp" ? t("粘贴.webp", "paste.webp")
+        : (file.type && file.type.indexOf("image/") === 0 ? t("粘贴.png", "paste.png") : "file");
       var label = jobLabel(job);
       var prefix = "(" + index + "/" + total + ") ";
       var id = stableId(label, file);
@@ -1814,9 +1845,9 @@
           + "  " + fmtSize(done) + " / " + fmtSize(file.size || 0)
           + "  ·  " + pct.toFixed(0) + "%"
           + "  ·  " + fmtSpeed(speed.ema)
-          + (eta >= 1 ? "  ·  剩余 " + fmtEta(eta) : "");
+          + (eta >= 1 ? t("  ·  剩余 ", "  ·  left ") + fmtEta(eta) : "");
         if (phase) line = phase + "  " + line;
-        if (!modeA && pool.length > 1) line += "  ·  " + pool.length + " 线程";
+        if (!modeA && pool.length > 1) line += "  ·  " + pool.length + t(" 线程", " threads");
         status.textContent = line;
         setProgress(true, pct, line);
       }
@@ -1824,33 +1855,33 @@
         return stopAsked || seq !== sendSeq;
       }
       function begin() {
-        if (!alive) return Promise.reject(new Error("会话已失效，请重新扫码。"));
-        if (halted()) return Promise.reject(new Error("已取消"));
-        show(speed.b, "准备");
+        if (!alive) return Promise.reject(new Error(t("会话已失效，请重新扫码。", "Session expired. Scan again.")));
+        if (halted()) return Promise.reject(new Error(t("已取消", "Cancelled")));
+        show(speed.b, t("准备", "Prepare"));
         var meta = new TextEncoder().encode(JSON.stringify({
           v: 1, type: "file-begin", id: id, name: name, rel: rel, size: file.size || 0, clip: !!job.clip
         }));
         return sealOrRaw(meta).then(function (body) {
-          if (halted()) throw new Error("已取消");
+          if (halted()) throw new Error(t("已取消", "Cancelled"));
           return postRetry("/api/file/begin?" + qAuth(), body, null, 2, seq);
         }).then(function (res) {
-          if (res.status === 401) throw new Error("会话已失效，请重新扫码。");
-          if (res.status === 413) throw new Error(label + " 超过 20GB");
-          if (res.status !== 200) throw new Error(label + " 无法开始（" + res.status + "）");
+          if (res.status === 401) throw new Error(t("会话已失效，请重新扫码。", "Session expired. Scan again."));
+          if (res.status === 413) throw new Error(label + t(" 超过 20GB", " is over 20GB"));
+          if (res.status !== 200) throw new Error(label + t(" 无法开始（", " could not start (") + res.status + ")");
           var info;
           try { info = JSON.parse(res.text || "{}"); }
-          catch (e) { throw new Error(label + " 开始失败"); }
+          catch (e) { throw new Error(label + t(" 开始失败", " failed to start")); }
           var next = typeof info.next === "number" ? info.next : 0;
           var chunk = info.chunk > 0 ? info.chunk : (1024 * 1024);
-          if (next > 0 && next < file.size) show(next, "续传");
+          if (next > 0 && next < file.size) show(next, t("续传", "Resume"));
           speed.b = next;
           speed.t = Date.now();
           return sendFrom(next, chunk);
         });
       }
       function sendFrom(start, chunk) {
-        if (!alive) return Promise.reject(new Error("会话已失效，请重新扫码。"));
-        if (halted()) return Promise.reject(new Error("已取消"));
+        if (!alive) return Promise.reject(new Error(t("会话已失效，请重新扫码。", "Session expired. Scan again.")));
+        if (halted()) return Promise.reject(new Error(t("已取消", "Cancelled")));
         if (start >= file.size) return finish();
         // iOS：完全串行；发送中不预读。否则常「成功一块 → 下一块请求挂死」，续传每次再前进一块。
         var parallel = onIos ? 1 : (modeA ? 2 : Math.max(1, pool.length || 1));
@@ -1866,7 +1897,7 @@
           function fail(err) {
             if (failed) return;
             failed = true;
-            reject(err instanceof Error ? err : new Error("发送失败"));
+            reject(err instanceof Error ? err : new Error(t("发送失败", "Send failed")));
           }
           function done() {
             if (failed || sending) return;
@@ -1878,7 +1909,7 @@
           function pumpRead() {
             if (failed) return;
             if (halted()) {
-              fail(new Error("已取消"));
+              fail(new Error(t("已取消", "Cancelled")));
               return;
             }
             if (!prefetch && (sending || buffered > 0 || inflight > 0)) return;
@@ -1890,7 +1921,7 @@
               // off/len 必须按次抄下来。var 在循环里是同一个变量，回调会全写到最后一块上，传输就停住。
               (function (at, n) {
                 readSlice(file, at, n).then(function (bytes) {
-                  if (halted()) throw new Error("已取消");
+                  if (halted()) throw new Error(t("已取消", "Cancelled"));
                   return sealOrRaw(bytes);
                 }).then(function (body) {
                   if (failed) return;
@@ -1901,7 +1932,7 @@
                   if (prefetch) pumpRead();
                   done();
                 }).catch(function (err) {
-                  fail(err instanceof Error ? err : new Error("加密失败"));
+                  fail(err instanceof Error ? err : new Error(t("加密失败", "Encryption failed")));
                 });
               })(off, len);
             }
@@ -1909,7 +1940,7 @@
           function pumpSend() {
             if (failed || sending) return;
             if (halted()) {
-              fail(new Error("已取消"));
+              fail(new Error(t("已取消", "Cancelled")));
               return;
             }
             if (ready[nextSend] == null) {
@@ -1923,20 +1954,20 @@
             var len = Math.min(chunk, file.size - off);
             var part = Math.floor(off / chunk);
             sending = true;
-            show(off, "发送");
+            show(off, t("发送", "Send"));
             if (prefetch) pumpRead();
             postRetry("/api/file/chunk?" + qAuth() + "&id=" + encodeURIComponent(id) + "&i=" + part, body, function (loaded) {
-              show(Math.min(file.size, off + (loaded || 0)), "发送");
+              show(Math.min(file.size, off + (loaded || 0)), t("发送", "Send"));
             }, 2, seq).then(function (res) {
               sending = false;
               if (failed) return;
               if (pcStopped(res)) {
-                fail(new Error(hostWord + "已停止"));
+                fail(new Error(th("{h}已停止", "The {h} stopped")));
                 return;
               }
               if (res.status === 204) {
                 nextSend = off + len;
-                show(Math.min(file.size, nextSend), "发送");
+                show(Math.min(file.size, nextSend), t("发送", "Send"));
                 if (nextSend >= file.size) {
                   done();
                   return;
@@ -1952,25 +1983,25 @@
                 return;
               }
               if (res.status === 401) {
-                fail(new Error("会话已失效，请重新扫码。"));
+                fail(new Error(t("会话已失效，请重新扫码。", "Session expired. Scan again.")));
                 return;
               }
-              fail(new Error(label + " 发送失败（" + res.status + "）"));
+              fail(new Error(label + t(" 发送失败（", " failed to send (") + res.status + ")"));
             }).catch(function (err) {
               sending = false;
-              fail(err instanceof Error ? err : new Error("发送失败"));
+              fail(err instanceof Error ? err : new Error(t("发送失败", "Send failed")));
             });
           }
-          show(start, modeA ? "读取" : "加密");
+          show(start, modeA ? t("读取", "Read") : t("加密", "Encrypt"));
           pumpRead();
         });
       }
       function finish() {
-        if (halted()) return Promise.reject(new Error("已取消"));
-        show(file.size, "保存");
+        if (halted()) return Promise.reject(new Error(t("已取消", "Cancelled")));
+        show(file.size, t("保存", "Save"));
         return postRetry("/api/file/finish?" + qAuth() + "&id=" + encodeURIComponent(id), new Uint8Array(0), null, 2, seq)
           .then(function (res) {
-            if (pcStopped(res)) throw new Error(hostWord + "已停止");
+            if (pcStopped(res)) throw new Error(th("{h}已停止", "The {h} stopped"));
             if (res.status === 204) {
               forgetId(label, file);
               addSent(label, Date.now());
@@ -1980,8 +2011,8 @@
               jumps++;
               return begin();
             }
-            if (res.status === 401) throw new Error("会话已失效，请重新扫码。");
-            throw new Error(label + " 保存失败（" + res.status + "）");
+            if (res.status === 401) throw new Error(t("会话已失效，请重新扫码。", "Session expired. Scan again."));
+            throw new Error(label + t(" 保存失败（", " could not save (") + res.status + ")");
           });
       }
       return begin();
@@ -2002,7 +2033,7 @@
         endFileBusy();
         lockPicks(false);
         setProgress(false);
-        status.textContent = "已发到" + hostWord;
+        status.textContent = th("已发到{h}", "Sent to the {h}");
         renderPending();
         return;
       }
@@ -2028,7 +2059,7 @@
           currentJob = null;
           pumpFiles(seq);
         }).catch(function (err) {
-          var cancelled = stopAsked || (err && err.message === "已取消");
+          var cancelled = stopAsked || (err && err.message === t("已取消", "Cancelled"));
           if (cancelled) {
             finishStop(job);
             return;
@@ -2041,8 +2072,8 @@
           lockPicks(false);
           setProgress(false);
           renderPending();
-          var msg = err && err.message ? err.message : "发送失败";
-          status.textContent = msg + "。再点「发送待发」会从断点继续。";
+          var msg = err && err.message ? err.message : t("发送失败", "Send failed");
+          status.textContent = msg + t("。再点「发送待发」会从断点继续。", ". Tap Send queue to resume.");
         });
       }, 20);
     }
@@ -2054,7 +2085,7 @@
       lockPicks(false);
       setProgress(false);
       renderPending();
-      status.textContent = "已停止。待发还在列表里。想继续再点「发送待发」，会从断点接着传。";
+      status.textContent = t("已停止。待发还在列表里。想继续再点「发送待发」，会从断点接着传。", "Stopped. The queue is still here. Tap Send queue to resume.");
     }
     function tellPcStop() {
       if (!alive || !currentJob) return;
@@ -2072,7 +2103,7 @@
       tellPcStop();
       stopAsked = true;
       sendSeq++;
-      status.textContent = "正在停止…";
+      status.textContent = t("正在停止…", "Stopping…");
       var xhr = activeXhr;
       activeXhr = null;
       if (xhr) {
@@ -2087,12 +2118,12 @@
       sendTotal = pending.length;
       sendDone = 0;
       var seq = sendSeq;
-      status.textContent = "开始发送 " + pending.length + " 个文件…";
+      status.textContent = t("开始发送 ", "Sending ") + pending.length + t(" 个文件…", " files…");
       pumpFiles(seq);
     }
     function enqueue(list, asDir) {
       if (!alive || !list || !list.length) {
-        status.textContent = "没有选到文件（若点了图片却没反应，请再用「文件」选一次）";
+        status.textContent = t("没有选到文件（若点了图片却没反应，请再用「文件」选一次）", "No file selected. If Photo did nothing, try File.");
         return;
       }
       var files = [];
@@ -2110,10 +2141,10 @@
       }
       renderPending();
       if (!added) {
-        status.textContent = "没有选到文件";
+        status.textContent = t("没有选到文件", "No file selected.");
         return;
       }
-      status.textContent = "已加入待发 " + added + " 个。点「发送待发」开始传。";
+      status.textContent = t("已加入待发 ", "Queued ") + added + t(" 个。点「发送待发」开始传。", ". Tap Send queue.");
     }
     function iosNoFolder() {
       return onIos;
@@ -2129,7 +2160,7 @@
       if (asDir && iosNoFolder()) {
         var blockFolder = function (e) {
           e.preventDefault();
-          status.textContent = "这部手机的浏览器不能选文件夹，请用「文件」多选。";
+          status.textContent = t("这部手机的浏览器不能选文件夹，请用「文件」多选。", "This phone browser cannot pick a folder. Use File and select more than one.");
         };
         (direct ? input : btn).addEventListener("click", blockFolder);
       } else if (direct) {
@@ -2152,7 +2183,7 @@
             input.click();
           } catch (err) {
             pickerArmed = false;
-            status.textContent = "打不开系统选择框";
+            status.textContent = t("打不开系统选择框", "The system picker did not open.");
           }
         });
       }
@@ -2172,7 +2203,7 @@
         }
         enqueue(copy, folder);
         if (fellBack) {
-          status.textContent = "这个浏览器不能选文件夹，已按普通文件加入 " + copy.length + " 个。";
+          status.textContent = t("这个浏览器不能选文件夹，已按普通文件加入 ", "This browser cannot pick a folder. Added as files: ") + copy.length + ".";
         }
         try { input.value = ""; } catch (err) {}
       });
@@ -2188,7 +2219,7 @@
         var fellBack = asDir && !copy[0].webkitRelativePath;
         if (fellBack) folder = false;
         enqueue(copy, folder);
-        if (fellBack) status.textContent = "这个浏览器不能选文件夹，已按普通文件加入 " + copy.length + " 个。";
+        if (fellBack) status.textContent = t("这个浏览器不能选文件夹，已按普通文件加入 ", "This browser cannot pick a folder. Added as files: ") + copy.length + ".";
         try { input.value = ""; } catch (err) {}
         took = true;
       }
@@ -2268,7 +2299,7 @@
     }
     function enqueueDropItems(items) {
       if (!items || !items.length) {
-        status.textContent = "拖拽里没有可用文件";
+        status.textContent = t("拖拽里没有可用文件", "Nothing usable in that drop.");
         return;
       }
       var asDir = items.some(function (it) { return it.asDir; });
@@ -2284,8 +2315,8 @@
         }
         renderPending();
         status.textContent = added
-          ? ("已加入待发 " + added + " 个。点「发送待发」开始传。")
-          : "拖拽里没有可用文件";
+          ? (t("已加入待发 ", "Queued ") + added + t(" 个。点「发送待发」开始传。", ". Tap Send queue."))
+          : t("拖拽里没有可用文件", "Nothing usable in that drop.");
         return;
       }
       enqueue(list, false);
@@ -2317,11 +2348,11 @@
         depth = 0;
         el.classList.remove("over");
         if (!alive || fileBusy) return;
-        status.textContent = "正在读取拖入的文件…";
+        status.textContent = t("正在读取拖入的文件…", "Reading the dropped files…");
         collectDrop(e.dataTransfer).then(function (items) {
           enqueueDropItems(items);
         }).catch(function () {
-          status.textContent = "读取拖入文件失败";
+          status.textContent = t("读取拖入文件失败", "Could not read the dropped files.");
         });
       });
     }
@@ -2344,7 +2375,7 @@
         pending = [];
         renderPending();
         setProgress(false);
-        status.textContent = "已清空待发";
+        status.textContent = t("已清空待发", "Queue cleared.");
       });
     }
     document.addEventListener("paste", function (e) {
@@ -2453,7 +2484,7 @@
         var box = document.getElementById("box");
         if (!box || !String(box.value || "").length) {
           var status = document.getElementById("status");
-          if (status) status.textContent = "先写点文字";
+          if (status) status.textContent = t("先写点文字", "Type something first.");
           return;
         }
         var btn = document.getElementById("floatSend");

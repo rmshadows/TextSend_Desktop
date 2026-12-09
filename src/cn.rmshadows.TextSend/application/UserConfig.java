@@ -30,6 +30,8 @@ public final class UserConfig {
     private static float uiScale = 1.0f;
     /** 界面主题：default（经典）/ modern（现代）。默认 modern；置顶小窗不吃现代主题。 */
     private static String uiTheme = "modern";
+    /** 界面语言：zh 或 en。默认中文，不跟随系统。 */
+    private static String uiLang = "zh";
     private static int listenPort = 54300;
     /** 网页桥端口（A/B 共用；同时只开一档）。和 v1 的 54300 分开。 */
     private static int webBridgePort = 54301;
@@ -162,6 +164,7 @@ public final class UserConfig {
             p.load(in);
             uiScale = parseScale(p.getProperty("uiScale", "1.0"));
             uiTheme = normalizeUiTheme(p.getProperty("uiTheme", "modern"));
+            uiLang = normalizeUiLang(p.getProperty("uiLang", "zh"));
             listenPort = Integer.parseInt(p.getProperty("listenPort", "54300"));
             webBridgePort = parsePort(54301, p.getProperty("webBridgePort", "54301"));
             webBridgeASkipWarn = Boolean.parseBoolean(p.getProperty("webBridgeASkipWarn", "false"));
@@ -250,6 +253,7 @@ public final class UserConfig {
             Properties p = new Properties();
             p.setProperty("uiScale", Float.toString(uiScale));
             p.setProperty("uiTheme", uiTheme);
+            p.setProperty("uiLang", uiLang);
             p.setProperty("listenPort", Integer.toString(listenPort));
             p.setProperty("webBridgePort", Integer.toString(webBridgePort));
             p.setProperty("webBridgeASkipWarn", Boolean.toString(webBridgeASkipWarn));
@@ -329,6 +333,7 @@ public final class UserConfig {
         boolean wasDiscover = lanDiscover;
         uiScale = 1.0f;
         uiTheme = "modern";
+        uiLang = "zh";
         listenPort = 54300;
         webBridgePort = 54301;
         webBridgeASkipWarn = false;
@@ -382,6 +387,27 @@ public final class UserConfig {
 
     public static boolean isModernTheme() {
         return "modern".equals(getUiTheme());
+    }
+
+    public static String getUiLang() {
+        return normalizeUiLang(uiLang);
+    }
+
+    public static boolean isEnglish() {
+        return "en".equals(getUiLang());
+    }
+
+    public static void setUiLang(String lang) {
+        String next = normalizeUiLang(lang);
+        if (next.equals(uiLang)) {
+            return;
+        }
+        uiLang = next;
+        save();
+    }
+
+    private static String normalizeUiLang(String raw) {
+        return raw != null && "en".equalsIgnoreCase(raw.trim()) ? "en" : "zh";
     }
 
     public static void setUiTheme(String theme) {
@@ -903,18 +929,18 @@ public final class UserConfig {
     public static String pinRotateReject(int raw, boolean minutes) {
         if (minutes) {
             if (raw < 1) {
-                return "间隔最低 1 分钟，不足 1 分钟请改用秒";
+                return Lang.t("间隔最低 1 分钟，不足 1 分钟请改用秒", "Minimum is 1 minute. Use seconds for less than a minute");
             }
             if (raw > 30) {
-                return "间隔最高 30 分钟";
+                return Lang.t("间隔最高 30 分钟", "Maximum is 30 minutes");
             }
             return null;
         }
         if (raw < 10) {
-            return "间隔最低 10 秒";
+            return Lang.t("间隔最低 10 秒", "Minimum is 10 seconds");
         }
         if (raw > 1800) {
-            return "间隔最高 30 分钟（1800 秒）";
+            return Lang.t("间隔最高 30 分钟（1800 秒）", "Maximum is 30 minutes (1800 seconds)");
         }
         return null;
     }

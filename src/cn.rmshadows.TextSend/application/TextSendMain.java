@@ -82,7 +82,7 @@ import static java.util.concurrent.TimeUnit.SECONDS;
  * 置顶 = 紧凑小窗；非置顶 = 大 UI（单击复制连接串，双击复制 PIN/密钥）。
  */
 public class TextSendMain {
-    public static final String VERSION = "5.0.77";
+    public static final String VERSION = "5.0.78";
 
     @Deprecated public static final String SERVER_ID = "-200";
     @Deprecated public static final String FB_MSG = "cn.rmshadows.TextSend.ServerStatusFeedback";
@@ -211,9 +211,9 @@ public class TextSendMain {
             SwingUtilities.invokeLater(() -> {
                 endTransferUi();
                 if ("剪贴板".equals(where)) {
-                    flashStatus("已放入剪贴板：" + name);
+                    flashStatus(Lang.t("已放入剪贴板：", "On the clipboard: ") + name);
                 } else {
-                    flashStatus("已保存 " + name + " → 下载/" + FileNames.FOLDER);
+                    flashStatus(Lang.t("已保存 ", "Saved ") + name + Lang.t(" → 下载/", " → Downloads/") + FileNames.FOLDER);
                 }
             });
         }
@@ -222,7 +222,7 @@ public class TextSendMain {
         public void onReceiveFailed(String name, String err) {
             SwingUtilities.invokeLater(() -> {
                 endTransferUi();
-                flashStatus("接收失败 " + name + "：" + err);
+                flashStatus(Lang.t("接收失败 ", "Receive failed ") + name + Lang.t("：", ": ") + err);
             });
         }
     };
@@ -268,7 +268,7 @@ public class TextSendMain {
     private static JTextField webPortField;
     private static JPanel webQrPanel;
     private static BufferedImage webQrImage;
-    private static String webQrPlaceholder = "启动后显示二维码";
+    private static String webQrPlaceholder = Lang.t("启动后显示二维码", "The QR appears after you start");
     private static JTextArea webUrlArea;
     private static JButton webPowerBtn;
     private static JButton webRefreshBtn;
@@ -450,7 +450,9 @@ public class TextSendMain {
             public void aborted(String name) {
                 SwingUtilities.invokeLater(() -> {
                     endTransferUi();
-                    flashStatus(name == null || name.isBlank() ? "已停止网页传输" : "已停止网页传输 " + name);
+                    flashStatus(name == null || name.isBlank()
+                            ? Lang.t("已停止网页传输", "Web transfer stopped")
+                            : Lang.t("已停止网页传输 ", "Web transfer stopped ") + name);
                 });
             }
 
@@ -458,7 +460,9 @@ public class TextSendMain {
             public void paused(String name) {
                 SwingUtilities.invokeLater(() -> {
                     endTransferUi();
-                    flashStatus(name == null || name.isBlank() ? "手机已停止传输" : "手机已停止 " + name);
+                    flashStatus(name == null || name.isBlank()
+                            ? Lang.t("手机已停止传输", "The phone stopped the transfer")
+                            : Lang.t("手机已停止 ", "The phone stopped ") + name);
                 });
             }
         });
@@ -516,9 +520,9 @@ public class TextSendMain {
         fieldPort = new JTextField(serverListenPort, 7);
         styleField(fieldPort);
 
-        toggleMini = makeMainToggle("小窗");
+        toggleMini = makeMainToggle(Lang.t("置顶小窗", "Mini"));
         toggleMini.setSelected(miniMode);
-        toggleMini.setToolTipText("置顶小窗");
+        toggleMini.setToolTipText(Lang.t("置顶小窗", "Mini mode: the window stays on top. Click again or press Esc for the full window"));
         toggleMini.addActionListener(e -> setMiniMode(toggleMini.isSelected()));
 
         labelScale = new JLabel(formatScale());
@@ -531,7 +535,9 @@ public class TextSendMain {
                         new EmptyBorder(2, 8, 2, 8))
                 : new EmptyBorder(2, 8, 2, 8));
         labelScale.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-        labelScale.setToolTipText("鼠标放在这里滚轮缩放；Ctrl+滚轮细调 0.1%；双击恢复 100%");
+        labelScale.setToolTipText(Lang.t(
+                "鼠标放在这里滚轮缩放；Ctrl+滚轮细调 0.1%；双击恢复 100%",
+                "Scroll here to zoom. Ctrl+scroll for 0.1%. Double-click for 100%"));
         installScaleWheel(labelScale);
         labelScale.addMouseListener(new MouseAdapter() {
             @Override
@@ -542,28 +548,32 @@ public class TextSendMain {
             }
         });
 
-        buttonStart = makeMainButton(server ? "启动" : "连接", true);
-        buttonRole = makeMainButton(server ? "客户端" : "服务端", false);
-        buttonClients = makeMainButton("在线 0", false);
-        buttonClients.setToolTipText("待授权与已连接。点开可接受、拒绝、拉黑、踢下线");
+        buttonStart = makeMainButton(server ? Lang.t("启动", "Start") : Lang.t("连接", "Connect"), true);
+        buttonRole = makeMainButton(server ? Lang.t("客户端", "Client") : Lang.t("服务端", "Server"), false);
+        buttonClients = makeMainButton(Lang.t("在线 0", "Online 0"), false);
+        buttonClients.setToolTipText(Lang.t("待授权与已连接。点开可接受、拒绝、拉黑、踢下线", "Pending and connected. Open to allow, deny, block, or kick"));
         buttonClients.addActionListener(e -> showSessionPopup());
-        buttonSend = makeMainButton("发送", true);
-        buttonFile = makeMainButton("文件", false);
-        buttonQr = makeMainButton("二维码", false);
-        buttonWeb = makeMainButton(webBridgeAnyRunning() ? "兼容中" : "兼容模式", false);
-        buttonWeb.setToolTipText("给没装 TextSend 的手机用，比如 iPhone 浏览器。A 明文、B 加密、C 证书同一端口，同时只开一档。安卓和电脑客户端仍走原来的二维码。");
+        buttonSend = makeMainButton(Lang.t("发送", "Send"), true);
+        buttonFile = makeMainButton(Lang.t("文件", "Files"), false);
+        buttonQr = makeMainButton(Lang.t("二维码", "QR"), false);
+        buttonWeb = makeMainButton(webBridgeAnyRunning() ? Lang.t("兼容中", "Web on") : Lang.t("兼容模式", "Web"), false);
+        buttonWeb.setToolTipText(Lang.t(
+                "给没装 TextSend 的手机用，比如 iPhone 浏览器。A 明文、B 加密、C 证书同一端口，同时只开一档。安卓和电脑客户端仍走原来的二维码。",
+                "For a phone browser. A plain, B encrypted, C cert, one at a time. The app still uses the QR."));
         buttonWeb.addActionListener(e -> showWebBridge());
-        buttonHelp = makeMainButton("帮助", false);
-        buttonHelp.setToolTipText("查看操作说明与快捷键");
+        buttonHelp = makeMainButton(Lang.t("帮助", "Help"), false);
+        buttonHelp.setToolTipText(Lang.t("查看操作说明与快捷键", "How to use it, and the shortcuts"));
         buttonHelp.addActionListener(e -> showHelp());
-        buttonSettings = makeMainButton("设置", false);
-        buttonSettings.setToolTipText("局域网探测、授权限流/冷却/黑名单等");
+        buttonSettings = makeMainButton(Lang.t("设置", "Settings"), false);
+        buttonSettings.setToolTipText(Lang.t("局域网探测、授权限流/冷却/黑名单等", "LAN discovery, auth limits, and blocklists"));
         buttonSettings.addActionListener(e -> showSettings());
-        buttonRole.setToolTipText("在服务端 / 客户端之间切换（已连接时不可用）");
-        buttonSend.setToolTipText("发送文字；若列表有选中文件则发文件。按「发到」规则投送（只发 App 绝不进网页）。");
-        buttonFile.setToolTipText("选择文件加入待发列表");
-        buttonQr.setToolTipText("显示连接二维码（服务端）；手动打开后连上也不自动关");
-        toggleMini.setToolTipText("置顶小窗 / 恢复大窗");
+        buttonRole.setToolTipText(Lang.t("在服务端 / 客户端之间切换（已连接时不可用）", "Switch server / client (unavailable while connected)"));
+        buttonSend.setToolTipText(Lang.t(
+                "发送文字；若列表有选中文件则发文件。按「发到」规则投送（只发 App 绝不进网页）。",
+                "Send text, or selected files. App-only never falls through to the web page."));
+        buttonFile.setToolTipText(Lang.t("选择文件加入待发列表", "Add files to the queue"));
+        buttonQr.setToolTipText(Lang.t("显示连接二维码（服务端）；手动打开后连上也不自动关", "Show the connection QR. Opened by hand, it stays up after a client connects"));
+        toggleMini.setToolTipText(Lang.t("置顶小窗 / 恢复大窗", "Mini mode: the window stays on top. Click again or press Esc for the full window"));
         ToolTipManager.sharedInstance().setInitialDelay(350);
         ToolTipManager.sharedInstance().setDismissDelay(12_000);
 
@@ -572,9 +582,9 @@ public class TextSendMain {
         progressBar = new JProgressBar(0, 1000);
         progressBar.setVisible(false);
         progressBar.setStringPainted(false);
-        buttonCancel = makeMainButton("取消", false);
+        buttonCancel = makeMainButton(Lang.t("取消", "Cancel"), false);
         buttonCancel.setVisible(false);
-        buttonCancel.setToolTipText("取消当前传输");
+        buttonCancel.setToolTipText(Lang.t("取消当前传输", "Cancel this transfer"));
         buttonCancel.addActionListener(e -> cancelTransfer());
         statusBar = new JPanel(new BorderLayout(8, 0));
         statusBar.setOpaque(false);
@@ -595,11 +605,11 @@ public class TextSendMain {
                 }
                 if (lastConnectUri != null && !lastConnectUri.isEmpty()) {
                     copyText(lastConnectUri);
-                    flashStatus("已复制连接串");
+                    flashStatus(Lang.t("已复制连接串", "Link copied"));
                 } else if (pairingMaterial != null) {
                     String ip = (String) comboIps.getSelectedItem();
                     copyText(pairingMaterial.toUri(ip, getServerListenPort()));
-                    flashStatus("已复制连接串");
+                    flashStatus(Lang.t("已复制连接串", "Link copied"));
                 }
             }
         });
@@ -620,15 +630,15 @@ public class TextSendMain {
 
         valuePin = new JLabel("—");
         valueKey = new JLabel("—");
-        hintPin = new JLabel("单击复制 PIN 连接串 · 双击复制 PIN");
-        hintKey = new JLabel("单击复制密钥连接串 · 双击复制密钥");
+        hintPin = new JLabel(Lang.t("单击复制 PIN 连接串 · 双击复制 PIN", "Click to copy the PIN link · double-click to copy the PIN"));
+        hintKey = new JLabel(Lang.t("单击复制密钥连接串 · 双击复制密钥", "Click to copy the key link · double-click to copy the key"));
         labelPinCd = new JLabel(" ");
         labelPinCd.setVisible(false);
         cardPin = copyCard("PIN", valuePin, hintPin, labelPinCd,
                 () -> pairingMaterial == null ? null : pairingMaterial.toPinUri(
                         (String) comboIps.getSelectedItem(), getServerListenPort()),
                 () -> pairingMaterial == null ? null : pairingMaterial.pin);
-        cardKey = copyCard("长密钥", valueKey, hintKey, null,
+        cardKey = copyCard(Lang.t("长密钥", "Long key"), valueKey, hintKey, null,
                 () -> pairingMaterial == null ? null : pairingMaterial.toPskUri(
                         (String) comboIps.getSelectedItem(), getServerListenPort()),
                 () -> pairingMaterial == null ? null : pairingMaterial.pskB64);
@@ -765,7 +775,7 @@ public class TextSendMain {
 
     private static void switchRole() {
         if (isServerRunning() || isClientConnected) {
-            JOptionPane.showMessageDialog(frame, "请先停止服务或断开连接，再切换角色", "提示",
+            JOptionPane.showMessageDialog(frame, Lang.t("请先停止服务或断开连接，再切换角色", "Stop the server or disconnect before switching."), Lang.t("提示", "Notice"),
                     JOptionPane.INFORMATION_MESSAGE);
             return;
         }
@@ -787,8 +797,8 @@ public class TextSendMain {
         card.setBackground(CARD);
         card.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         String hintIdle = "PIN".equals(title)
-                ? "单击复制 PIN 连接串 · 双击复制 PIN"
-                : "单击复制密钥连接串 · 双击复制密钥";
+                ? Lang.t("单击复制 PIN 连接串 · 双击复制 PIN", "Click to copy the PIN link · double-click to copy the PIN")
+                : Lang.t("单击复制密钥连接串 · 双击复制密钥", "Click to copy the key link · double-click to copy the key");
         card.setToolTipText(hintIdle);
 
         JLabel t = new JLabel(title);
@@ -832,12 +842,12 @@ public class TextSendMain {
                     }
                     String secret = secretSupplier.get();
                     if (secret == null || secret.isBlank() || "—".equals(secret)) {
-                        flashStatus("暂无内容可复制");
+                        flashStatus(Lang.t("暂无内容可复制", "Nothing to copy"));
                         return;
                     }
                     copyText(secret);
-                    flashStatus("已复制 " + title);
-                    hint.setText("已复制 " + title);
+                    flashStatus(Lang.t("已复制 ", "Copied ") + title);
+                    hint.setText(Lang.t("已复制 ", "Copied ") + title);
                     Timer tmr = new Timer(1200, ev -> hint.setText(hintIdle));
                     tmr.setRepeats(false);
                     tmr.start();
@@ -851,12 +861,12 @@ public class TextSendMain {
                         pendingSingle[0] = null;
                         String uri = linkSupplier.get();
                         if (uri == null || uri.isBlank()) {
-                            flashStatus("请先启动服务");
+                            flashStatus(Lang.t("请先启动服务", "Start the server first"));
                             return;
                         }
                         copyText(uri);
-                        flashStatus("已复制连接串");
-                        hint.setText("已复制连接串");
+                        flashStatus(Lang.t("已复制连接串", "Link copied"));
+                        hint.setText(Lang.t("已复制连接串", "Link copied"));
                         Timer tmr = new Timer(1200, x -> hint.setText(hintIdle));
                         tmr.setRepeats(false);
                         tmr.start();
@@ -989,7 +999,7 @@ public class TextSendMain {
                     startLongPressTriggered = true;
                     fieldPort.requestFocusInWindow();
                     fieldPort.selectAll();
-                    flashStatus("直接改端口号后启动即可");
+                    flashStatus(Lang.t("直接改端口号后启动即可", "Change the port, then start"));
                 });
                 startLongPressTimer.setRepeats(false);
                 startLongPressTimer.start();
@@ -1030,45 +1040,81 @@ public class TextSendMain {
         if (buttonStart != null) {
             if (isServerMode) {
                 if (isServerRunning()) {
-                    buttonStart.setToolTipText("停止服务（已连接客户端会断开）");
+                    buttonStart.setToolTipText(Lang.t("停止服务（已连接客户端会断开）", "Stop. Connected clients disconnect"));
                 } else {
-                    buttonStart.setToolTipText("<html>左键：启动（最多 1 人）并打开二维码<br>"
-                            + "中键：最多 " + UserConfig.getMaxClients() + " 人（设置里可改）<br>"
-                            + "右键：启动但不弹二维码<br>"
-                            + "长按左键：改端口</html>");
+                    buttonStart.setToolTipText(Lang.t(
+                            "<html>左键：启动（最多 1 人）并打开二维码<br>"
+                                    + "中键：最多 " + UserConfig.getMaxClients() + " 人（设置里可改）<br>"
+                                    + "右键：启动但不弹二维码<br>"
+                                    + "长按左键：改端口</html>",
+                            "<html>Left: start (1 client) and show the QR<br>"
+                                    + "Middle: up to " + UserConfig.getMaxClients() + " clients (change in Settings)<br>"
+                                    + "Right: start without the QR<br>"
+                                    + "Hold left: edit the port</html>"));
                 }
             } else {
                 boolean busy = isClientConnected || clientHandshaking;
-                buttonStart.setToolTipText(busy ? "断开连接" : "连接（粘贴 ts://… 后点，或点探测到的设备请求授权）");
+                buttonStart.setToolTipText(busy
+                        ? Lang.t("断开连接", "Disconnect")
+                        : Lang.t("连接（粘贴 ts://… 后点，或点探测到的设备请求授权）",
+                        "Connect. Paste ts://…, or tap a discovered device to ask for access"));
             }
         }
         if (buttonBrowse != null) {
-            buttonBrowse.setToolTipText("<html>左键：选文件<br>Shift+左键：打勾选多个文件夹<br>右键：系统文件选择框</html>");
+            buttonBrowse.setToolTipText(Lang.t(
+                    "<html>左键：选文件<br>Shift+左键：打勾选多个文件夹<br>右键：系统文件选择框</html>",
+                    "<html>Left: pick files<br>Shift+left: pick folders<br>Right: system file picker</html>"));
         }
         if (buttonSend != null && !miniMode) {
-            buttonSend.setToolTipText("发送文字；列表有选中则发文件（Ctrl+Enter 同效）。按「发到」规则投送（只发 App 绝不进网页）。");
+            buttonSend.setToolTipText(Lang.t(
+                    "发送文字；列表有选中则发文件（Ctrl+Enter 同效）。按「发到」规则投送（只发 App 绝不进网页）。",
+                    "Send text. Selected files go instead. Ctrl+Enter does the same. App-only never falls through to the web page."));
         }
         if (buttonQr != null) {
             buttonQr.setToolTipText(isServerMode
                     ? (UserConfig.isPopupsCloseOnFocusLost()
-                    ? "显示二维码；失焦或 Esc 关闭；手动打开后连上也不因连上而关"
-                    : "显示二维码；Esc 关闭；手动打开后连上也不自动关")
-                    : "客户端模式无二维码");
+                    ? Lang.t("显示二维码；失焦或 Esc 关闭；手动打开后连上也不因连上而关",
+                    "Show the QR. It closes on blur or Esc. Opened by hand, it stays up after a client connects")
+                    : Lang.t("显示二维码；Esc 关闭；手动打开后连上也不自动关",
+                    "Show the QR. Esc closes it. Opened by hand, it stays up after a client connects"))
+                    : Lang.t("客户端模式无二维码", "No QR in client mode"));
         }
         if (buttonRole != null) {
-            buttonRole.setToolTipText("切换服务端 / 客户端（传输中不可用）");
+            buttonRole.setToolTipText(Lang.t("切换服务端 / 客户端（传输中不可用）", "Switch server / client (unavailable while transferring)"));
         }
         if (buttonSettings != null) {
-            buttonSettings.setToolTipText("局域网探测、授权限流/冷却/黑名单等");
+            buttonSettings.setToolTipText(Lang.t("局域网探测、授权限流/冷却/黑名单等", "LAN discovery, auth limits, and blocklists"));
         }
         if (buttonHelp != null) {
-            buttonHelp.setToolTipText("操作说明与快捷键");
+            buttonHelp.setToolTipText(Lang.t("操作说明与快捷键", "How to use it, and the shortcuts"));
         }
         if (toggleMini != null) {
-            toggleMini.setToolTipText(miniMode ? "恢复大窗" : "置顶小窗");
+            toggleMini.setToolTipText(miniMode
+                    ? Lang.t("恢复大窗", "Back to the full window")
+                    : Lang.t("置顶小窗", "Mini mode: the window stays on top. Click again or press Esc for the full window"));
         }
         if (buttonFile != null) {
-            buttonFile.setToolTipText("选择文件加入待发");
+            buttonFile.setToolTipText(Lang.t("选择文件加入待发", "Add files to the queue"));
+        }
+        if (buttonInbox != null) {
+            buttonInbox.setToolTipText(Lang.t(
+                    "打开本机「下载/TextSend」（收到的文件落在这里）",
+                    "Open Downloads/TextSend, where received files land"));
+        }
+        if (buttonRemoveFiles != null) {
+            buttonRemoveFiles.setToolTipText(Lang.t(
+                    "从列表去掉所选（不删磁盘上的文件）",
+                    "Remove the selection from the list. Files on disk stay"));
+        }
+        if (checkFollowLinks != null) {
+            checkFollowLinks.setToolTipText(Lang.t(
+                    "发送文件夹时跟随符号链接（默认关）",
+                    "Follow symlinks when sending a folder. Off by default"));
+        }
+        if (labelScale != null) {
+            labelScale.setToolTipText(Lang.t(
+                    "鼠标放在这里滚轮缩放；Ctrl+滚轮细调 0.1%；双击恢复 100%",
+                    "Scroll here to zoom. Ctrl+scroll for 0.1%. Double-click for 100%"));
         }
     }
 
@@ -1090,7 +1136,17 @@ public class TextSendMain {
         }
     }
 
+    /** 只缩英文。中文小窗保持系统字号和边距。 */
+    private static void fitMiniButton(AbstractButton b) {
+        if (!UserConfig.isEnglish()) {
+            return;
+        }
+        b.setMargin(new Insets(0, 1, 0, 1));
+        b.setFont(b.getFont().deriveFont(10f));
+    }
+
     /** 清掉大 UI 强制尺寸；不要 setBorder(null)，会毁掉 Metal 边框导致按钮位移 */
+
     private static void resetPlainSwing(JComponent c) {
         c.setPreferredSize(null);
         c.setMinimumSize(null);
@@ -1149,7 +1205,7 @@ public class TextSendMain {
         frame.setLayout(null);
         frame.setAlwaysOnTop(true);
         frame.setResizable(false);
-        frame.setTitle("Server");
+        frame.setTitle(Lang.t("服务端", "Server"));
         frame.setSize(130, 90);
 
         resetPlainSwing(buttonStart);
@@ -1176,6 +1232,8 @@ public class TextSendMain {
 
         buttonStart.setBounds(0, 0, 60, 30);
         buttonSend.setBounds(60, 0, 60, 30);
+        fitMiniButton(buttonStart);
+        fitMiniButton(buttonSend);
         miniPanelBtns.add(buttonStart);
         miniPanelBtns.add(buttonSend);
 
@@ -1193,7 +1251,7 @@ public class TextSendMain {
         frame.setLayout(null);
         frame.setAlwaysOnTop(true);
         frame.setResizable(false);
-        frame.setTitle("Text Send PC Client - " + VERSION);
+        frame.setTitle(Lang.t("TextSend 客户端 ", "TextSend Client ") + VERSION);
         frame.setSize(400, 300);
 
         resetPlainSwing(buttonStart);
@@ -1212,7 +1270,7 @@ public class TextSendMain {
         miniTextArea.setFont(new Font(null, Font.PLAIN, 20));
         miniTextArea.setLineWrap(true);
         miniTextArea.setEditable(true);
-        miniTextArea.setToolTipText(isClientConnected ? null : "粘贴 ts://… 后点连接");
+        miniTextArea.setToolTipText(isClientConnected ? null : Lang.t("粘贴 ts://… 后点连接", "Paste ts://… then connect"));
         miniScroll.setViewportView(miniTextArea);
         miniScroll.setBounds(1, 1, 388, 223);
         miniScroll.setHorizontalScrollBarPolicy(ScrollPaneConstants.HORIZONTAL_SCROLLBAR_AS_NEEDED);
@@ -1221,6 +1279,8 @@ public class TextSendMain {
 
         buttonStart.setBounds(50, 3, 90, 35);
         buttonSend.setBounds(250, 3, 90, 35);
+        fitMiniButton(buttonStart);
+        fitMiniButton(buttonSend);
         miniPanelBtns.add(buttonStart);
         miniPanelBtns.add(buttonSend);
 
@@ -1253,7 +1313,7 @@ public class TextSendMain {
             root.setLayout(new BorderLayout(8, 8));
             root.setBorder(new EmptyBorder(UserConfig.s(14), UserConfig.s(16), UserConfig.s(12), UserConfig.s(16)));
             root.setBackground(BG);
-            frame.setTitle(isServerMode ? "TextSend 服务端  " + VERSION : "TextSend 客户端  " + VERSION);
+            frame.setTitle((isServerMode ? Lang.t("TextSend 服务端  ", "TextSend Server  ") : Lang.t("TextSend 客户端  ", "TextSend Client  ")) + VERSION);
             frame.setMinimumSize(new Dimension(UserConfig.s(640), UserConfig.s(560)));
             frame.setMaximumSize(new Dimension(Integer.MAX_VALUE, Integer.MAX_VALUE));
 
@@ -1261,7 +1321,7 @@ public class TextSendMain {
             top.setOpaque(false);
             JPanel titleBox = new JPanel(new FlowLayout(FlowLayout.LEFT, UserConfig.s(10), 0));
             titleBox.setOpaque(false);
-            JLabel title = new JLabel(isServerMode ? "服务端" : "客户端");
+            JLabel title = new JLabel(isServerMode ? Lang.t("服务端", "Server") : Lang.t("客户端", "Client"));
             title.setFont(title.getFont().deriveFont(Font.BOLD, (float) UserConfig.s(20)));
             title.setForeground(TEXT);
             labelScale.setText(formatScale());
@@ -1272,14 +1332,8 @@ public class TextSendMain {
 
             JPanel actions = new JPanel(new FlowLayout(FlowLayout.RIGHT, UserConfig.s(6), 0));
             actions.setOpaque(false);
-            toggleMini.setText("置顶小窗");
-            fixToolbarButton(buttonHelp, 64);
-            fixToolbarButton(buttonSettings, 64);
-            fixToolbarButton(toggleMini, 96);
-            fixToolbarButton(buttonRole, 80);
-            fixToolbarButton(buttonStart, 72);
-            fixToolbarButton(buttonQr, 72);
-            fixToolbarButton(buttonSend, 72);
+            toggleMini.setText(Lang.t("置顶小窗", "Mini"));
+            layoutMainActions();
             actions.add(buttonHelp);
             actions.add(buttonSettings);
             actions.add(toggleMini);
@@ -1302,7 +1356,7 @@ public class TextSendMain {
                 net.setMaximumSize(new Dimension(Integer.MAX_VALUE, UserConfig.s(34)));
                 JPanel netLeft = new JPanel(new FlowLayout(FlowLayout.LEFT, UserConfig.s(6), 0));
                 netLeft.setOpaque(false);
-                JLabel lip = new JLabel("监听");
+                JLabel lip = new JLabel(Lang.t("监听", "Listen"));
                 lip.setForeground(TEXT);
                 lip.setFont(lip.getFont().deriveFont((float) UserConfig.s(13)));
                 netLeft.add(lip);
@@ -1313,19 +1367,26 @@ public class TextSendMain {
                 netLeft.add(comboIps);
                 netLeft.add(new JLabel(":"));
                 netLeft.add(fieldPort);
-                checkAutoStart = new JCheckBox("启动即开服");
+                checkAutoStart = new JCheckBox(Lang.t("启动即开服", "Start on open"));
                 checkAutoStart.setOpaque(false);
-                checkAutoStart.setToolTipText("打开程序后自动启动服务端（默认关）；不自动弹出二维码");
+                checkAutoStart.setToolTipText(Lang.t(
+                        "打开程序后自动启动服务端（默认关）；不自动弹出二维码",
+                        "Start the server when the app opens. Off by default. The QR stays closed"));
                 checkAutoStart.setSelected(UserConfig.isAutoStartServer());
                 checkAutoStart.addActionListener(e -> UserConfig.setAutoStartServer(checkAutoStart.isSelected()));
                 netLeft.add(checkAutoStart);
                 net.add(netLeft, BorderLayout.CENTER);
                 if (buttonWeb != null) {
-                    fixToolbarButton(buttonWeb, 96);
+                    if (UserConfig.isEnglish()) {
+                        fitEnglishBar(buttonWeb);
+                    } else {
+                        fixToolbarButton(buttonWeb, 96);
+                    }
                     net.add(buttonWeb, BorderLayout.EAST);
                 }
-                comboIps.setPreferredSize(new Dimension(UserConfig.s(420), UserConfig.s(28)));
-                comboIps.setMinimumSize(new Dimension(UserConfig.s(280), UserConfig.s(28)));
+                int ipW = UserConfig.isEnglish() ? 260 : 420;
+                comboIps.setPreferredSize(new Dimension(UserConfig.s(ipW), UserConfig.s(28)));
+                comboIps.setMinimumSize(new Dimension(UserConfig.s(180), UserConfig.s(28)));
                 body.add(net);
 
                 JPanel pinRow = new JPanel(new BorderLayout(UserConfig.s(8), 0));
@@ -1334,12 +1395,14 @@ public class TextSendMain {
                 pinRow.setMaximumSize(new Dimension(Integer.MAX_VALUE, UserConfig.s(28)));
                 JPanel pinLeft = new JPanel(new FlowLayout(FlowLayout.LEFT, UserConfig.s(6), 0));
                 pinLeft.setOpaque(false);
-                checkCustomPin = new JCheckBox("固定 PIN");
+                checkCustomPin = new JCheckBox(Lang.t("固定 PIN", "Fixed PIN"));
                 checkCustomPin.setOpaque(false);
-                checkCustomPin.setToolTipText("开启后每次启动服务端使用同一 8 位 PIN（默认关，随机生成）。与设置里「App PIN 周期更换」互斥。");
+                checkCustomPin.setToolTipText(Lang.t(
+                        "开启后每次启动服务端使用同一 8 位 PIN（默认关，随机生成）。与设置里「App PIN 周期更换」互斥。",
+                        "Use the same 8-digit PIN every start. Off by default. Exclusive with PIN rotate"));
                 fieldCustomPin = new JTextField(UserConfig.getCustomPin(), 10);
                 fieldCustomPin.setFont(fieldCustomPin.getFont().deriveFont((float) UserConfig.s(13)));
-                fieldCustomPin.setToolTipText("8 位数字");
+                fieldCustomPin.setToolTipText(Lang.t("8 位数字", "8 digits"));
                 sizeDigitField(fieldCustomPin, 10);
                 checkCustomPin.setSelected(UserConfig.isCustomPinEnabled());
                 ((AbstractDocument) fieldCustomPin.getDocument()).setDocumentFilter(new DocumentFilter() {
@@ -1367,7 +1430,7 @@ public class TextSendMain {
                     boolean on = checkCustomPin.isSelected();
                     if (on && !UserConfig.isValidPin(fieldCustomPin.getText().trim())) {
                         checkCustomPin.setSelected(false);
-                        flashStatus("请先输入 8 位数字，再勾选固定 PIN");
+                        flashStatus(Lang.t("请先输入 8 位数字，再勾选固定 PIN", "Enter 8 digits, then turn on the fixed PIN"));
                         return;
                     }
                     boolean hadRotate = UserConfig.isAppPinRotate();
@@ -1375,7 +1438,7 @@ public class TextSendMain {
                     if (on) {
                         persistCustomPin();
                         if (hadRotate) {
-                            flashStatus("已开固定 PIN，周期更换已关");
+                            flashStatus(Lang.t("已开固定 PIN，周期更换已关", "Fixed PIN is on, so PIN rotation is off"));
                         }
                     }
                 });
@@ -1388,19 +1451,27 @@ public class TextSendMain {
                 });
                 pinLeft.add(checkCustomPin);
                 pinLeft.add(fieldCustomPin);
-                comboSendTarget = new JComboBox<>(new String[]{"只发 App", "只发兼容", "发给所有"});
+                comboSendTarget = new JComboBox<>(new String[]{
+                        Lang.t("只发 App", "App only"),
+                        Lang.t("只发兼容", "Web only"),
+                        Lang.t("发给所有", "Both")});
                 comboSendTarget.setSelectedIndex(UserConfig.getSendTargetIndex());
                 comboSendTarget.setFont(comboSendTarget.getFont().deriveFont((float) UserConfig.s(12)));
-                comboSendTarget.setToolTipText("<html>默认发给所有：App 和网页都收到<br>"
+                comboSendTarget.setToolTipText(Lang.t(
+                        "<html>默认发给所有：App 和网页都收到<br>"
                         + "只发 App：只给已连接的 App，绝不发网页（无客户端则提示，不回落）<br>"
                         + "只发兼容：只给网页<br>"
-                        + "发给所有时，App 服务没开仍可发网页。状态栏显示兼容端口和页面数。</html>");
+                        + "发给所有时，App 服务没开仍可发网页。状态栏显示兼容端口和页面数。</html>",
+                        "<html>Both is the default: the app and the web page both receive it<br>"
+                        + "App only: connected apps, never the web page<br>"
+                        + "Web only: the web page only<br>"
+                        + "If the app server is off, Both can still reach the web page.</html>"));
                 comboSendTarget.addActionListener(e -> {
                     if (comboSendTarget != null) {
                         UserConfig.setSendTargetIndex(comboSendTarget.getSelectedIndex());
                     }
                 });
-                JLabel sendTo = new JLabel("发到");
+                JLabel sendTo = new JLabel(Lang.t("发到", "To"));
                 sendTo.setForeground(TEXT);
                 sendTo.setFont(sendTo.getFont().deriveFont((float) UserConfig.s(13)));
                 pinLeft.add(sendTo);
@@ -1417,7 +1488,9 @@ public class TextSendMain {
                 sendHold.add(comboSendTarget, BorderLayout.CENTER);
                 pinLeft.add(sendHold);
                 pinRow.add(pinLeft, BorderLayout.CENTER);
-                fixToolbarButton(buttonClients, 148);
+                if (!UserConfig.isEnglish()) {
+                    fixToolbarButton(buttonClients, 148);
+                }
                 updateClientsButton();
                 JPanel clientsHold = new JPanel(new GridBagLayout());
                 clientsHold.setOpaque(false);
@@ -1466,7 +1539,9 @@ public class TextSendMain {
                 refreshAuthPending();
                 refreshConnectedClients();
             } else {
-                JLabel tip = new JLabel("<html>粘贴 <b>ts://IP/k...</b> 后点连接。开了局域网探测时，点设备会请求服务端授权（免输 PIN）。</html>");
+                JLabel tip = new JLabel(Lang.t(
+                        "<html>粘贴 <b>ts://IP/k...</b> 后点连接。开了局域网探测时，点设备会请求服务端授权（免输 PIN）。</html>",
+                        "<html>Paste <b>ts://IP/k...</b> and connect. With LAN discovery, tapping a device asks the server to allow it (no PIN).</html>"));
                 tip.setForeground(MUTED);
                 tip.setFont(tip.getFont().deriveFont((float) UserConfig.s(12)));
                 tip.setAlignmentX(Component.LEFT_ALIGNMENT);
@@ -1475,9 +1550,11 @@ public class TextSendMain {
                 JPanel clientOpts = new JPanel(new FlowLayout(FlowLayout.LEFT, UserConfig.s(6), 0));
                 clientOpts.setOpaque(false);
                 clientOpts.setAlignmentX(Component.LEFT_ALIGNMENT);
-                checkRememberClient = new JCheckBox("记住上次连接");
+                checkRememberClient = new JCheckBox(Lang.t("记住上次连接", "Remember last"));
                 checkRememberClient.setOpaque(false);
-                checkRememberClient.setToolTipText("下次进入客户端模式自动填入上次成功的 IP、端口和 PIN（默认关，不记长密钥）");
+                checkRememberClient.setToolTipText(Lang.t(
+                        "下次进入客户端模式自动填入上次成功的 IP、端口和 PIN（默认关，不记长密钥）",
+                        "Next time, fill the last IP, port, and PIN. Off by default. The long key is not saved"));
                 checkRememberClient.setSelected(UserConfig.isRememberLastClient());
                 checkRememberClient.addActionListener(e -> {
                     boolean on = checkRememberClient.isSelected();
@@ -1505,7 +1582,9 @@ public class TextSendMain {
                 prefillClientConnection();
             }
 
-            JLabel msgTitle = new JLabel(isServerMode ? "发送内容" : "连接串 / 发送内容");
+            JLabel msgTitle = new JLabel(isServerMode
+                    ? Lang.t("发送内容", "Message")
+                    : Lang.t("连接串 / 发送内容", "Link / message"));
             msgTitle.setForeground(TEXT);
             msgTitle.setFont(msgTitle.getFont().deriveFont((float) UserConfig.s(12)));
             msgTitle.setAlignmentX(Component.LEFT_ALIGNMENT);
@@ -1527,12 +1606,12 @@ public class TextSendMain {
             fileTable.setFont(fileTable.getFont().deriveFont((float) UserConfig.s(12)));
             fileTable.getTableHeader().setFont(fileTable.getTableHeader().getFont().deriveFont((float) UserConfig.s(11)));
             if (buttonBrowse != null) {
-                fixToolbarButton(buttonBrowse, 72);
+                fixToolbarButton(buttonBrowse, 88);
             }
             if (buttonInbox != null) {
-                fixToolbarButton(buttonInbox, 96);
+                fixToolbarButton(buttonInbox, 120);
             }
-            fixToolbarButton(buttonRemoveFiles, 72);
+            fixToolbarButton(buttonRemoveFiles, 88);
             scrollFiles.setAlignmentX(Component.LEFT_ALIGNMENT);
             filePanel.setAlignmentX(Component.LEFT_ALIGNMENT);
             body.add(filePanel);
@@ -1563,8 +1642,9 @@ public class TextSendMain {
             root.add(top, BorderLayout.NORTH);
             root.add(body, BorderLayout.CENTER);
             root.add(statusBar, BorderLayout.SOUTH);
-            // 固定大窗尺寸，切角色不变形
+            // 固定大窗尺寸，切角色不变形。英文同一行放标题和按钮，不够宽就加宽。
             frame.setSize(UserConfig.s(760), UserConfig.s(560));
+            ensureEnglishWindowWidth();
         }
         root.revalidate();
         root.repaint();
@@ -1666,7 +1746,7 @@ public class TextSendMain {
         if (labelScale != null) {
             labelScale.setText(formatScale());
         }
-        flashStatus("缩放 " + formatScale() + "（已保存）");
+        flashStatus(Lang.t("缩放 ", "Zoom ") + formatScale() + Lang.t("（已保存）", " (saved)"));
         if (scaleRebuildTimer != null) {
             scaleRebuildTimer.stop();
         }
@@ -1711,6 +1791,91 @@ public class TextSendMain {
         b.setBorder(new EmptyBorder(2, 6, 2, 6));
     }
 
+    /** 中文用原来的固定宽度。英文按文字加按钮内边距排开，避免再裁成 Setti…。 */
+    private static void layoutMainActions() {
+        if (buttonHelp == null) {
+            return;
+        }
+        if (!UserConfig.isEnglish()) {
+            fixToolbarButton(buttonHelp, 64);
+            fixToolbarButton(buttonSettings, 64);
+            if (toggleMini != null) {
+                fixToolbarButton(toggleMini, 96);
+            }
+            fixToolbarButton(buttonRole, 80);
+            fixToolbarButton(buttonStart, 72);
+            fixToolbarButton(buttonQr, 72);
+            fixToolbarButton(buttonSend, 72);
+            return;
+        }
+        for (AbstractButton b : new AbstractButton[] {
+                buttonHelp, buttonSettings, toggleMini, buttonRole, buttonStart, buttonQr, buttonSend}) {
+            fitEnglishBar(b);
+        }
+        fitEnglishBar(buttonWeb);
+        if (buttonHelp.getParent() != null) {
+            buttonHelp.getParent().revalidate();
+        }
+        ensureEnglishWindowWidth();
+    }
+
+    /** 英文标题和按钮同一行。按实际宽度加宽窗口，避免再叠到标题上。 */
+    private static void ensureEnglishWindowWidth() {
+        if (!UserConfig.isEnglish() || miniMode || frame == null || buttonHelp == null) {
+            return;
+        }
+        Container actions = buttonHelp.getParent();
+        if (actions == null || !(actions.getParent() instanceof JPanel top)) {
+            return;
+        }
+        if (!(top.getLayout() instanceof BorderLayout layout)) {
+            return;
+        }
+        Component title = layout.getLayoutComponent(BorderLayout.WEST);
+        if (title == null) {
+            return;
+        }
+        Insets frameInsets = frame.getInsets();
+        int need = title.getPreferredSize().width
+                + actions.getPreferredSize().width
+                + UserConfig.s(8)
+                + UserConfig.s(16) * 2
+                + frameInsets.left + frameInsets.right
+                + UserConfig.s(16);
+        int minW = Math.max(UserConfig.s(760), need);
+        frame.setMinimumSize(new Dimension(minW, UserConfig.s(560)));
+        if (frame.getWidth() < minW) {
+            frame.setSize(minW, Math.max(frame.getHeight(), UserConfig.s(560)));
+        }
+    }
+
+    /** 圆角按钮左右内边距不进文字宽度，少算就会出现省略号。 */
+    private static void fitEnglishBar(AbstractButton b) {
+        if (b == null) {
+            return;
+        }
+        int size = UserConfig.s(13);
+        Font f = b.getFont().deriveFont(Font.BOLD, (float) size);
+        b.setFont(f);
+        b.setMargin(new Insets(0, 0, 0, 0));
+        int text = Math.max(1, b.getFontMetrics(f).stringWidth(b.getText()));
+        int hPad = UserConfig.s(useModernChrome() ? 12 : 10);
+        int vPad = UserConfig.s(6);
+        if (useModernChrome()) {
+            b.setBorder(new EmptyBorder(vPad, hPad, vPad, hPad));
+        }
+        int w = text + hPad * 2 + UserConfig.s(10);
+        int h = Math.max(useModernChrome() ? UserConfig.s(32) : UserConfig.s(28),
+                b.getFontMetrics(f).getHeight() + vPad * 2);
+        Dimension d = new Dimension(w, h);
+        b.setPreferredSize(d);
+        b.setMinimumSize(d);
+        b.setMaximumSize(d);
+        if (useModernChrome()) {
+            b.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        }
+    }
+
     /** 大窗工具栏按钮统一尺寸，切角色不跳动 */
     private static void fixToolbarButton(AbstractButton b, int width) {
         int h = useModernChrome() ? UserConfig.s(32) : UserConfig.s(28);
@@ -1750,7 +1915,7 @@ public class TextSendMain {
                     miniShowingPin = true;
                     miniTextArea.setEditable(false);
                     setTextResetUndo(miniTextArea, pairingMaterial != null ? pairingMaterial.pin : "");
-                    miniTextArea.setToolTipText("点击复制完整连接串 ts://…");
+                    miniTextArea.setToolTipText(Lang.t("点击复制完整连接串 ts://…", "Click to copy the full ts:// link"));
                     miniTextArea.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
                 } else {
                     if (miniShowingPin) {
@@ -1758,7 +1923,7 @@ public class TextSendMain {
                         miniShowingPin = false;
                     }
                     miniTextArea.setEditable(true);
-                    miniTextArea.setToolTipText("输入文字后点发送");
+                    miniTextArea.setToolTipText(Lang.t("输入文字后点发送", "Type, then send"));
                     miniTextArea.setCursor(Cursor.getPredefinedCursor(Cursor.TEXT_CURSOR));
                     SwingUtilities.invokeLater(() -> {
                         if (miniMode && miniTextArea != null && miniTextArea.isShowing()) {
@@ -1772,7 +1937,7 @@ public class TextSendMain {
             // 客户端小窗是 400×300 大文本区，布局在 applyOriginalClientMini 已搭好
             miniShowingPin = false;
             miniTextArea.setEditable(true);
-            miniTextArea.setToolTipText(isClientConnected ? null : "粘贴 ts://… 后点连接");
+            miniTextArea.setToolTipText(isClientConnected ? null : Lang.t("粘贴 ts://… 后点连接", "Paste ts://… then connect"));
             if (miniPanelText.getComponentCount() == 0) {
                 miniScroll.setBounds(1, 1, 388, 223);
                 miniPanelText.add(miniScroll);
@@ -1829,23 +1994,23 @@ public class TextSendMain {
         if (qrDialog != null && qrDialog.isVisible()) {
             showQr();
         }
-        flashStatus("二维码已换成 " + ip);
+        flashStatus(Lang.t("二维码已换成 ", "QR now uses ") + ip);
     }
 
     private static void refreshRunningChrome() {
         boolean clientBusy = isClientConnected || clientHandshaking;
         boolean active = isServerMode ? isServerRunning() : clientBusy;
         if (isServerMode) {
-            buttonStart.setText(isServerRunning() ? "停止" : "启动");
-            buttonRole.setText("客户端");
+            buttonStart.setText(isServerRunning() ? Lang.t("停止", "Stop") : Lang.t("启动", "Start"));
+            buttonRole.setText(Lang.t("客户端", "Client"));
             if (pairingMaterial != null) {
                 valuePin.setFont(valuePin.getFont().deriveFont(Font.BOLD, (float) UserConfig.s(16)));
                 valuePin.setText(pairingMaterial.pin);
                 String k = pairingMaterial.pskB64;
                 valueKey.setFont(valueKey.getFont().deriveFont(Font.PLAIN, (float) UserConfig.s(12)));
                 valueKey.setText(keyHtml(k));
-                valueKey.setToolTipText("单击复制密钥连接串 · 双击复制密钥");
-                valuePin.setToolTipText("单击复制 PIN 连接串 · 双击复制 PIN");
+                valueKey.setToolTipText(Lang.t("单击复制密钥连接串 · 双击复制密钥", "Click to copy the key link · double-click to copy the key"));
+                valuePin.setToolTipText(Lang.t("单击复制 PIN 连接串 · 双击复制 PIN", "Click to copy the PIN link · double-click to copy the PIN"));
             } else {
                 valuePin.setText("—");
                 valueKey.setText("—");
@@ -1854,15 +2019,15 @@ public class TextSendMain {
             }
             buttonQr.setEnabled(true);
             if (buttonWeb != null) {
-                buttonWeb.setText(webBridgeAnyRunning() ? "兼容中" : "兼容模式");
+                buttonWeb.setText(webBridgeAnyRunning() ? Lang.t("兼容中", "Web on") : Lang.t("兼容模式", "Web"));
             }
             if (!transferUi && labelStatus != null) {
                 labelStatus.setText(runningStatusText());
             }
             refreshRotateCountdowns();
         } else {
-            buttonStart.setText(clientBusy ? "断开" : "连接");
-            buttonRole.setText("服务端");
+            buttonStart.setText(clientBusy ? Lang.t("断开", "Disconnect") : Lang.t("连接", "Connect"));
+            buttonRole.setText(Lang.t("服务端", "Server"));
             buttonQr.setEnabled(false);
             if (!transferUi && labelStatus != null) {
                 labelStatus.setText(runningStatusText());
@@ -1875,27 +2040,30 @@ public class TextSendMain {
             // 原版：服务运行中右侧按钮就是连接数 (N)，点一下仍发送
             if (isServerMode && isServerRunning()) {
                 buttonSend.setText("(" + connectedClients + ")");
-                buttonSend.setToolTipText("已连接客户端数；点击仍可发送");
+                buttonSend.setToolTipText(Lang.t("已连接客户端数；点击仍可发送", "Connected clients. Click still sends"));
             } else if (active) {
-                buttonSend.setText("发送");
-                buttonSend.setToolTipText("发送文字");
+                buttonSend.setText(Lang.t("发送", "Send"));
+                buttonSend.setToolTipText(Lang.t("发送文字", "Send the text"));
             } else {
-                buttonSend.setText("切换");
-                buttonSend.setToolTipText("切换 服务端/客户端");
+                buttonSend.setText(Lang.t("切换", "Switch"));
+                buttonSend.setToolTipText(Lang.t("切换 服务端/客户端", "Switch server / client"));
             }
             if (!transferUi) {
                 if (isServerMode) {
-                    frame.setTitle("Server");
+                    frame.setTitle(Lang.t("服务端", "Server"));
                 } else {
-                    frame.setTitle("Text Send PC Client - " + VERSION);
+                    frame.setTitle(Lang.t("TextSend 客户端 ", "TextSend Client ") + VERSION);
                 }
             }
             refreshMiniShared();
         } else {
-            buttonSend.setText("发送");
+            buttonSend.setText(Lang.t("发送", "Send"));
             wireIpComboTooltips();
         }
         applyActionTooltips();
+        if (!miniMode) {
+            layoutMainActions();
+        }
         if (buttonBrowse != null) {
             buttonBrowse.setEnabled(true);
         }
@@ -1922,7 +2090,7 @@ public class TextSendMain {
                 }
                 serverListenPort = String.valueOf(p);
             } catch (NumberFormatException e) {
-                flashStatus("端口无效");
+                flashStatus(Lang.t("端口无效", "Invalid port"));
                 fieldPort.setText(serverListenPort);
                 return;
             }
@@ -1950,7 +2118,7 @@ public class TextSendMain {
         miniShowingPin = miniMode;
         inputShowingCount = false;
         copyText(lastConnectUri);
-        flashStatus("已复制完整连接串 ts://…");
+        flashStatus(Lang.t("已复制完整连接串 ts://…", "Copied the full ts:// link"));
 
         qrKeepOpen = false;
         if (showQrImg) {
@@ -2036,15 +2204,17 @@ public class TextSendMain {
             uri = TsUri.parse(raw);
         } catch (Exception e) {
             JOptionPane.showMessageDialog(frame,
-                    "连接失败。格式：ts://IP/k长密钥 或 /k八位PIN（端口可省略，默认 54300）\n" + e.getMessage(),
-                    "连接失败", JOptionPane.ERROR_MESSAGE);
+                    Lang.t("连接失败。格式：ts://IP/k长密钥 或 /k八位PIN（端口可省略，默认 54300）\n",
+                            "Could not connect. Use ts://IP/k plus the long key, or /k and an 8-digit PIN. Port is optional and defaults to 54300.\n")
+                            + e.getMessage(),
+                    Lang.t("连接失败", "Could not connect"), JOptionPane.ERROR_MESSAGE);
             return;
         }
         clientConnectAbort = false;
         isClientConnected = false;
         clientHandshaking = true;
         refreshRunningChrome();
-        flashStatus("正在连接…");
+        flashStatus(Lang.t("正在连接…", "Connecting…"));
         new Thread(() -> {
             Socket sock = null;
             try {
@@ -2068,7 +2238,7 @@ public class TextSendMain {
                     setTextResetUndo(miniTextArea, "");
                     inputShowingCount = false;
                     refreshRunningChrome();
-                    flashStatus("握手完成");
+                    flashStatus(Lang.t("握手完成", "Handshake done"));
                     scheduleControl.set(true);
                     new Thread(() -> {
                         Runnable check = () -> {
@@ -2086,7 +2256,7 @@ public class TextSendMain {
                     scheduleControl.set(false);
                     refreshRunningChrome();
                     if (handshakeFailed) {
-                        flashStatus("握手失败，连接串仍保留");
+                        flashStatus(Lang.t("握手失败，连接串仍保留", "Handshake failed. The link is still there"));
                     }
                 }));
                 peer.setFileIo(FILE_IO);
@@ -2103,8 +2273,10 @@ public class TextSendMain {
                     stopClient();
                     if (!aborted) {
                         JOptionPane.showMessageDialog(frame,
-                                "连接失败。格式：ts://IP/k长密钥 或 /k八位PIN（端口可省略，默认 54300）\n" + e.getMessage(),
-                                "连接失败", JOptionPane.ERROR_MESSAGE);
+                                Lang.t("连接失败。格式：ts://IP/k长密钥 或 /k八位PIN（端口可省略，默认 54300）\n",
+                                        "Could not connect. Use ts://IP/k plus the long key, or /k and an 8-digit PIN. Port is optional and defaults to 54300.\n")
+                                        + e.getMessage(),
+                                Lang.t("连接失败", "Could not connect"), JOptionPane.ERROR_MESSAGE);
                     }
                 });
             }
@@ -2155,7 +2327,7 @@ public class TextSendMain {
             if (!selected.isEmpty()) {
                 if (fileBusy) {
                     int n = appendToSendQueue(selected);
-                    flashStatus(n > 0 ? "已追加 " + n + " 个，将依次发送" : "已在发送队列中");
+                    flashStatus(n > 0 ? Lang.t("已追加 ", "Added ") + n + Lang.t(" 个，将依次发送", ". They will send in order") : Lang.t("已在发送队列中", "Already in the send queue"));
                     return;
                 }
                 sendQueuedFiles(selected);
@@ -2167,18 +2339,18 @@ public class TextSendMain {
         }
         if (text == null || text.isBlank() || inputShowingCount) {
             if (!fileQueue.isEmpty()) {
-                flashStatus("请选择要发送的文件（Ctrl+A 全选，Shift 连选）");
+                flashStatus(Lang.t("请选择要发送的文件（Ctrl+A 全选，Shift 连选）", "Select files to send. Ctrl+A selects all, Shift selects a range"));
             }
             return;
         }
         if (isServerMode) {
             boolean bridgeUp = webBridgeReady();
             if (!isServerRunning() && !bridgeUp) {
-                flashStatus(webBridgeAnyRunning() ? "兼容模式会话已过期" : "服务未运行");
+                flashStatus(webBridgeAnyRunning() ? Lang.t("兼容模式会话已过期", "Web session expired") : Lang.t("服务未运行", "Server is not running"));
                 return;
             }
         } else if (!isClientConnected || clientPeer == null || !clientPeer.isAlive()) {
-            flashStatus("尚未握手或已断开");
+            flashStatus(Lang.t("尚未握手或已断开", "Not connected"));
             return;
         }
         sending = true;
@@ -2197,7 +2369,7 @@ public class TextSendMain {
                         if (n > 0) {
                             delivered += n;
                         } else if (!route.web) {
-                            fail = n < 0 ? "服务未运行" : "没有已连接的客户端";
+                            fail = n < 0 ? Lang.t("服务未运行", "Server is not running") : Lang.t("没有已连接的客户端", "No client is connected");
                         }
                     }
                     if (route.web) {
@@ -2205,7 +2377,7 @@ public class TextSendMain {
                         if (n > 0) {
                             delivered++;
                         } else if (delivered == 0) {
-                            fail = n < 0 ? "文字超过 64KB" : (webBridgeAnyRunning() ? "兼容模式会话已过期" : "兼容模式未开");
+                            fail = n < 0 ? Lang.t("文字超过 64KB", "Text is over 64KB") : (webBridgeAnyRunning() ? Lang.t("兼容模式会话已过期", "Web session expired") : Lang.t("兼容模式未开", "Web mode is off"));
                         }
                     }
                     onSendFinished(delivered > 0, text, delivered > 0 ? null : fail);
@@ -2255,19 +2427,20 @@ public class TextSendMain {
         if (isServerMode) {
             String base;
             if (isServerRunning()) {
-                base = "运行中  ·  端口 " + serverListenPort + "  ·  客户端 " + connectedClients;
+                base = Lang.t("运行中  ·  端口 ", "Running  ·  port ") + serverListenPort
+                        + Lang.t("  ·  客户端 ", "  ·  clients ") + connectedClients;
             } else {
-                base = "就绪  ·  端口 " + serverListenPort;
+                base = Lang.t("就绪  ·  端口 ", "Ready  ·  port ") + serverListenPort;
             }
             return web.isEmpty() ? base : base + "  ·  " + web;
         }
         if (isClientConnected) {
-            return web.isEmpty() ? "已连接" : "已连接  ·  " + web;
+            return web.isEmpty() ? Lang.t("已连接", "Connected") : Lang.t("已连接  ·  ", "Connected  ·  ") + web;
         }
         if (clientHandshaking) {
-            return "连接中 — 正在密钥交换";
+            return Lang.t("连接中 — 正在密钥交换", "Connecting — key exchange");
         }
-        return web.isEmpty() ? "未连接 — 粘贴 ts:// 后点连接" : web;
+        return web.isEmpty() ? Lang.t("未连接 — 粘贴 ts:// 后点连接", "Not connected — paste ts:// and connect") : web;
     }
 
     private static boolean webBridgeAnyRunning() {
@@ -2355,7 +2528,7 @@ public class TextSendMain {
             if (web) {
                 return new SendRoute(false, true, null);
             }
-            return new SendRoute(false, false, webProc ? "兼容模式会话已过期" : "兼容模式未开");
+            return new SendRoute(false, false, webProc ? Lang.t("兼容模式会话已过期", "Web session expired") : Lang.t("兼容模式未开", "Web mode is off"));
         }
         // 只发 App：绝不走网页，避免误发到浏览器
         if ("app".equals(target)) {
@@ -2363,19 +2536,19 @@ public class TextSendMain {
                 return new SendRoute(true, false, null);
             }
             if (!appUp) {
-                return new SendRoute(false, false, "服务未运行");
+                return new SendRoute(false, false, Lang.t("服务未运行", "Server is not running"));
             }
-            return new SendRoute(false, false, "没有已连接的客户端");
+            return new SendRoute(false, false, Lang.t("没有已连接的客户端", "No client is connected"));
         }
         // 发给所有：App 服务未开时仍可只发网页
         if (!appUp) {
             if (web) {
                 return new SendRoute(false, true, null);
             }
-            return new SendRoute(false, false, webProc ? "兼容模式会话已过期" : "服务未运行");
+            return new SendRoute(false, false, webProc ? Lang.t("兼容模式会话已过期", "Web session expired") : Lang.t("服务未运行", "Server is not running"));
         }
         if (!appClients && !web) {
-            return new SendRoute(false, false, webProc ? "兼容模式会话已过期" : "没有已连接的客户端");
+            return new SendRoute(false, false, webProc ? Lang.t("兼容模式会话已过期", "Web session expired") : Lang.t("没有已连接的客户端", "No client is connected"));
         }
         return new SendRoute(appClients, web, null);
     }
@@ -2384,11 +2557,11 @@ public class TextSendMain {
         if (WebBridge.isRunning()) {
             char way = WebBridge.isTls() ? 'C' : 'B';
             return "Web " + way + " :" + WebBridge.port()
-                    + (WebBridge.hasSession() ? (" ×" + WebBridge.listenerCount()) : " 过期");
+                    + (WebBridge.hasSession() ? (" ×" + WebBridge.listenerCount()) : Lang.t(" 过期", " expired"));
         }
         if (WebBridgeA.isRunning()) {
             return "Web A :" + WebBridgeA.port()
-                    + (WebBridgeA.hasSession() ? (" ×" + WebBridgeA.listenerCount()) : " 过期");
+                    + (WebBridgeA.hasSession() ? (" ×" + WebBridgeA.listenerCount()) : Lang.t(" 过期", " expired"));
         }
         return "";
     }
@@ -2414,7 +2587,7 @@ public class TextSendMain {
         transferUi = true;
         int pct = total > 0 ? (int) Math.min(100, done * 100 / total) : 0;
         String speed = bps > 0 ? fmtSpeed(bps) : "—";
-        String verb = incoming ? "接收" : "发送";
+        String verb = incoming ? Lang.t("接收", "In") : Lang.t("发送", "Out");
         StringBuilder sb = new StringBuilder(verb);
         if (seq > 0 && of > 1) {
             sb.append(' ').append(seq).append('/').append(of);
@@ -2432,7 +2605,7 @@ public class TextSendMain {
             labelStatus.setText(text);
             String tip = total > 0 ? fmtBytes(done) + " / " + fmtBytes(total) : null;
             if (seq > 0 && of > 1) {
-                String batch = "第 " + seq + "/" + of + " 个";
+                String batch = Lang.t("第 ", "File ") + seq + "/" + of;
                 tip = tip == null ? batch : batch + " · " + tip;
             }
             labelStatus.setToolTipText(tip);
@@ -2448,7 +2621,9 @@ public class TextSendMain {
         }
         if (buttonCancel != null) {
             buttonCancel.setVisible(true);
-            buttonCancel.setToolTipText(incoming ? "取消接收" : "取消发送");
+            buttonCancel.setToolTipText(incoming
+                    ? Lang.t("取消接收", "Cancel receive")
+                    : Lang.t("取消发送", "Cancel send"));
         }
     }
 
@@ -2486,7 +2661,9 @@ public class TextSendMain {
             }
         }
         if (miniMode && frame != null) {
-            frame.setTitle(isServerMode ? "Server" : "Text Send PC Client - " + VERSION);
+            frame.setTitle(isServerMode
+                    ? Lang.t("服务端", "Server")
+                    : Lang.t("TextSend 客户端 ", "TextSend Client ") + VERSION);
         }
     }
 
@@ -2551,8 +2728,8 @@ public class TextSendMain {
             field.setBorder(BorderFactory.createCompoundBorder(
                     new SoftRoundBorder(line, UserConfig.s(8)),
                     new EmptyBorder(UserConfig.s(4), UserConfig.s(10), UserConfig.s(4), UserConfig.s(10))));
-            field.setToolTipText("输入 IPv4/IPv6 后回车添加；点上面条目可改，再回车确认。");
-            field.putClientProperty("JTextField.placeholderText", "输入 IP，回车添加");
+            field.setToolTipText(Lang.t("输入 IPv4/IPv6 后回车添加；点上面条目可改，再回车确认。", "Type an IP and press Enter. Click a row to edit it"));
+            field.putClientProperty("JTextField.placeholderText", Lang.t("输入 IP，回车添加", "IP, then Enter"));
             field.addActionListener(e -> commitField());
             field.addKeyListener(new java.awt.event.KeyAdapter() {
                 @Override
@@ -2563,7 +2740,7 @@ public class TextSendMain {
                 }
             });
 
-            JLabel tip = new JLabel("点条目编辑，右侧 × 整条删除");
+            JLabel tip = new JLabel(Lang.t("点条目编辑，右侧 × 整条删除", "Click a row to edit. × removes it."));
             tip.setForeground(SET_MUTED);
             tip.setFont(tip.getFont().deriveFont((float) UserConfig.s(11)));
 
@@ -2658,7 +2835,7 @@ public class TextSendMain {
                 rows.add(makeRow(host));
             }
             if (!any) {
-                JLabel empty = new JLabel("  （空）");
+                JLabel empty = new JLabel(Lang.t("  （空）", "  (empty)"));
                 empty.setForeground(MUTED);
                 empty.setPreferredSize(new Dimension(UserConfig.s(360), rowH));
                 empty.setMaximumSize(new Dimension(Integer.MAX_VALUE, rowH));
@@ -2685,7 +2862,7 @@ public class TextSendMain {
             ipLab.setBorder(new EmptyBorder(0, UserConfig.s(8), 0, UserConfig.s(4)));
             ipLab.setFont(ipLab.getFont().deriveFont(Font.PLAIN, (float) UserConfig.s(12)));
             ipLab.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-            ipLab.setToolTipText("点击编辑");
+            ipLab.setToolTipText(Lang.t("点击编辑", "Click to edit"));
             ipLab.addMouseListener(new MouseAdapter() {
                 @Override
                 public void mouseClicked(MouseEvent e) {
@@ -2698,7 +2875,7 @@ public class TextSendMain {
             del.setFont(del.getFont().deriveFont(Font.PLAIN, (float) UserConfig.s(16)));
             del.setForeground(new Color(0x555555));
             del.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-            del.setToolTipText("删除这条");
+            del.setToolTipText(Lang.t("删除这条", "Remove this row"));
             del.addMouseListener(new MouseAdapter() {
                 @Override
                 public void mouseClicked(MouseEvent e) {
@@ -3092,8 +3269,8 @@ public class TextSendMain {
             field.setToolTipText(tip);
             softStyleField(field);
             sizeDigitField(field, 5);
-            secBtn = settingsTabBtn("秒");
-            minBtn = settingsTabBtn("分钟");
+            secBtn = settingsTabBtn(Lang.t("秒", "sec"));
+            minBtn = settingsTabBtn(Lang.t("分钟", "min"));
             ButtonGroup group = new ButtonGroup();
             group.add(secBtn);
             group.add(minBtn);
@@ -3155,7 +3332,7 @@ public class TextSendMain {
                 n = Integer.parseInt(field.getText().trim());
             } catch (Exception ex) {
                 secBtn.setSelected(true);
-                flashStatus("请先填写整数");
+                flashStatus(Lang.t("请先填写整数", "Enter a whole number"));
                 return;
             }
             if (n >= 60 && n % 60 == 0 && n / 60 <= 30) {
@@ -3169,7 +3346,9 @@ public class TextSendMain {
                 return;
             }
             secBtn.setSelected(true);
-            flashStatus(n > 30 ? "换成分钟须是整分，或先改成 1–30" : "请先改成 1–30 再换成分钟");
+            flashStatus(n > 30
+                    ? Lang.t("换成分钟须是整分，或先改成 1–30", "Minutes must be a whole number, or set 1–30 first")
+                    : Lang.t("请先改成 1–30 再换成分钟", "Set 1–30 before switching to minutes"));
         }
 
         private void pickSec() {
@@ -3181,12 +3360,12 @@ public class TextSendMain {
                 n = Integer.parseInt(field.getText().trim());
             } catch (Exception ex) {
                 minBtn.setSelected(true);
-                flashStatus("请先填写整数");
+                flashStatus(Lang.t("请先填写整数", "Enter a whole number"));
                 return;
             }
             if (n < 1 || n > 30) {
                 minBtn.setSelected(true);
-                flashStatus("分钟须为 1–30 的整数");
+                flashStatus(Lang.t("分钟须为 1–30 的整数", "Minutes must be a whole number from 1 to 30"));
                 return;
             }
             minutes[0] = false;
@@ -3228,76 +3407,101 @@ public class TextSendMain {
         StretchWidthPanel general = newSettingsPage();
         StretchWidthPanel webPage = newSettingsPage();
 
-        JToggleButton themeDefault = settingsTabBtn("经典");
-        JToggleButton themeModern = settingsTabBtn("现代");
-        themeDefault.setToolTipText("主界面系统控件风格。");
-        themeModern.setToolTipText("主界面圆角按钮与柔和配色（置顶小窗除外）。");
+        JToggleButton langZh = settingsTabBtn("中文");
+        JToggleButton langEn = settingsTabBtn("English");
+        ButtonGroup langGroup = new ButtonGroup();
+        langGroup.add(langZh);
+        langGroup.add(langEn);
+        langZh.setSelected(!UserConfig.isEnglish());
+        langEn.setSelected(UserConfig.isEnglish());
+
+        JToggleButton themeDefault = settingsTabBtn(Lang.t("经典", "Classic"));
+        JToggleButton themeModern = settingsTabBtn(Lang.t("现代", "Modern"));
+        themeDefault.setToolTipText(Lang.t("主界面系统控件风格。", "System controls on the main window."));
+        themeModern.setToolTipText(Lang.t("主界面圆角按钮与柔和配色（置顶小窗除外）。", "Rounded buttons on the main window. The mini window stays plain."));
         ButtonGroup themeGroup = new ButtonGroup();
         themeGroup.add(themeDefault);
         themeGroup.add(themeModern);
         themeDefault.setSelected(!UserConfig.isModernTheme());
         themeModern.setSelected(UserConfig.isModernTheme());
 
-        SoftSwitch discover = settingsToggle("局域网探测", UserConfig.isLanDiscover(),
-                "默认关。打开后可被发现，并允许客户端请求临时授权接入（须本机点允许）。");
-        SoftSwitch announce = settingsToggle("主动广播在线", UserConfig.isLanDiscoverAnnounce(),
-                "默认开，大约每 1 秒广播一次。关掉后服务端不主动喊，只在客户端发探测时回复。");
+        SoftSwitch discover = settingsToggle(Lang.t("局域网探测", "LAN discovery"), UserConfig.isLanDiscover(),
+                Lang.t("默认关。打开后可被发现，并允许客户端请求临时授权接入（须本机点允许）。",
+                        "Off by default. Others can see this PC and ask to connect. You still tap Allow."));
+        SoftSwitch announce = settingsToggle(Lang.t("主动广播在线", "Announce online"), UserConfig.isLanDiscoverAnnounce(),
+                Lang.t("默认开，大约每 1 秒广播一次。关掉后服务端不主动喊，只在客户端发探测时回复。",
+                        "On by default, about once a second. Off: answer probes only, do not announce."));
         announce.setEnabled(UserConfig.isLanDiscover());
-        SoftSwitch pause = settingsToggle("有连接时关闭探测", UserConfig.isLanDiscoverPause(),
-                "默认开。已有连接时暂停广播和探测。");
+        SoftSwitch pause = settingsToggle(Lang.t("有连接时关闭探测", "Pause discovery while connected"), UserConfig.isLanDiscoverPause(),
+                Lang.t("默认开。已有连接时暂停广播和探测。", "On by default. Pause announce and discovery while someone is connected."));
         pause.setEnabled(UserConfig.isLanDiscover());
-        SoftSwitch followPort = settingsToggle("探测端口跟随连接端口", UserConfig.isLanDiscoverPortFollowListen(),
-                "默认开。开着时探测 UDP 口等于主界面连接端口，输入框禁用；关掉后才能单独填探测端口。");
+        SoftSwitch followPort = settingsToggle(Lang.t("探测端口跟随连接端口", "Discovery port follows listen port"), UserConfig.isLanDiscoverPortFollowListen(),
+                Lang.t("默认开。开着时探测 UDP 口等于主界面连接端口，输入框禁用；关掉后才能单独填探测端口。",
+                        "On by default. The UDP port matches the listen port and the field is locked. Turn off to set it yourself."));
         followPort.setEnabled(UserConfig.isLanDiscover());
 
         JTextField fieldDiscoPort = new JTextField(String.valueOf(UserConfig.getLanDiscoverPort()), 6);
         fieldDiscoPort.setEnabled(UserConfig.isLanDiscover() && !UserConfig.isLanDiscoverPortFollowListen());
         softStyleField(fieldDiscoPort);
         sizeDigitField(fieldDiscoPort, 6);
-        JPanel portRow = settingsFieldRow("探测端口", fieldDiscoPort);
+        JPanel portRow = settingsFieldRow(Lang.t("探测端口", "Discovery port"), fieldDiscoPort);
 
         JTextField fieldMaxClients = new JTextField(String.valueOf(UserConfig.getMaxClients()), 4);
-        fieldMaxClients.setToolTipText("1–64。左键启动仍为 1 人；中键启动用此上限。下次启动生效。");
+        fieldMaxClients.setToolTipText(Lang.t(
+                "1–64。左键启动仍为 1 人；中键启动用此上限。下次启动生效。",
+                "1–64. Left click still starts with 1. Middle click uses this cap. Applies on the next start."));
         softStyleField(fieldMaxClients);
         sizeDigitField(fieldMaxClients, 4);
-        JPanel maxRow = settingsFieldRow("中键最多客户端", fieldMaxClients);
+        JPanel maxRow = settingsFieldRow(Lang.t("中键最多客户端", "Middle-click client cap"), fieldMaxClients);
 
-        SoftSwitch qrFocusClose = settingsToggle("弹出窗口失焦即关", UserConfig.isPopupsCloseOnFocusLost(),
-                "默认开。点到别处时，二维码、兼容模式、大图、帮助、设置这些窗口会关掉。主窗口不关。设置有改动时会先问是否保存。Esc 仍可关。");
-        SoftSwitch exclusive = settingsToggle("兼容模式与 App 互斥", UserConfig.isWebAppExclusive(),
-                "默认关，两个可以同时开。打开后，开网页会停 App 服务，开 App 服务会停网页。");
-        SoftSwitch shortCode = settingsToggle("允许短码进页", UserConfig.isWebShortCodeEnabled(),
-                "默认关。开后浏览器可只打开 IP:网页端口，输入兼容模式对话框里的 8 位网页短码进会话。与 App PIN 无关。");
-        SoftSwitch shortRotate = settingsToggle("网页短码周期更换", UserConfig.isWebShortCodeRotate(),
-                "默认关。开后按下方间隔换短码；已进页的会话不踢。需先开「允许短码进页」。");
+        SoftSwitch qrFocusClose = settingsToggle(Lang.t("弹出窗口失焦即关", "Close popups when focus leaves"), UserConfig.isPopupsCloseOnFocusLost(),
+                Lang.t("默认开。点到别处时，二维码、兼容模式、大图、帮助、设置这些窗口会关掉。主窗口不关。设置有改动时会先问是否保存。Esc 仍可关。",
+                        "On by default. QR, web, image, help, and settings close when you click away. The main window stays. Unsaved settings ask first."));
+        SoftSwitch exclusive = settingsToggle(Lang.t("兼容模式与 App 互斥", "Web and App are exclusive"), UserConfig.isWebAppExclusive(),
+                Lang.t("默认关，两个可以同时开。打开后，开网页会停 App 服务，开 App 服务会停网页。",
+                        "Off by default, so both can run. On: starting the web page stops the app, and starting the app stops the web page."));
+        SoftSwitch shortCode = settingsToggle(Lang.t("允许短码进页", "Allow short code"), UserConfig.isWebShortCodeEnabled(),
+                Lang.t("默认关。开后浏览器可只打开 IP:网页端口，输入兼容模式对话框里的 8 位网页短码进会话。与 App PIN 无关。",
+                        "Off by default. A browser can open IP:port and type the 8-digit web code. It is not the app PIN."));
+        SoftSwitch shortRotate = settingsToggle(Lang.t("网页短码周期更换", "Rotate web short code"), UserConfig.isWebShortCodeRotate(),
+                Lang.t("默认关。开后按下方间隔换短码；已进页的会话不踢。需先开「允许短码进页」。",
+                        "Off by default. Changes the short code on the interval. People already in the page stay. Turn on Allow short code first."));
 
         IntervalEditor shortIv = new IntervalEditor(UserConfig.getWebShortCodeRotateSec(),
                 UserConfig.getWebShortCodeRotateUnit(),
-                "秒：10–1800。分钟：1–30。不足 1 分钟请用秒。默认 180 秒。");
+                Lang.t("秒：10–1800。分钟：1–30。不足 1 分钟请用秒。默认 180 秒。",
+                        "Seconds: 10–1800. Minutes: whole numbers 1–30. Default 180 seconds."));
         JTextField fieldShortRot = shortIv.field;
-        JPanel shortRotRow = settingsFieldRow("短码更换间隔", shortIv.box);
+        JPanel shortRotRow = settingsFieldRow(Lang.t("短码更换间隔", "Short-code interval"), shortIv.box);
 
-        SoftSwitch webBounce = settingsToggle("扫码经公网跳转", UserConfig.isWebBounceEnabled(),
-                "<html>默认关。可只填域名，如 example.com，自动补成 https://域名/r.html。写了 http:// 才用 http；写了路径就按你的路径。<br>"
-                        + "须自备静态页（仓库 web-bounce/）。关闭时仍直接扫局域网链接。</html>");
+        SoftSwitch webBounce = settingsToggle(Lang.t("扫码经公网跳转", "Scan via public bounce"), UserConfig.isWebBounceEnabled(),
+                Lang.t("<html>默认关。可只填域名，如 example.com，自动补成 https://域名/r.html。写了 http:// 才用 http；写了路径就按你的路径。<br>"
+                        + "须自备静态页（仓库 web-bounce/）。关闭时仍直接扫局域网链接。</html>",
+                        "<html>Off by default. A domain such as example.com becomes https://domain/r.html. http:// is used only when you write it.<br>"
+                        + "You host the static page yourself. Off: the QR is the LAN link.</html>"));
         JTextField fieldBounce = new JTextField(UserConfig.getWebBounceBase());
         fieldBounce.setFont(fieldBounce.getFont().deriveFont((float) UserConfig.s(12)));
-        fieldBounce.setToolTipText("可只填域名，如 example.com。默认 https，写了 http:// 才用 http。没写路径则用 /r.html。");
+        fieldBounce.setToolTipText(Lang.t(
+                "可只填域名，如 example.com。默认 https，写了 http:// 才用 http。没写路径则用 /r.html。",
+                "A domain such as example.com is enough. https is the default. A missing path becomes /r.html."));
         softStyleField(fieldBounce);
-        JPanel bounceRow = settingsGrowRow("跳转页", fieldBounce);
+        JPanel bounceRow = settingsGrowRow(Lang.t("跳转页", "Bounce page"), fieldBounce);
         Runnable syncBounceUi = () -> fieldBounce.setEnabled(webBounce.isSelected());
         webBounce.addActionListener(e -> syncBounceUi.run());
         syncBounceUi.run();
 
-        SoftSwitch pinRotate = settingsToggle("App PIN 周期更换", UserConfig.isAppPinRotate(),
-                "<html>默认关。开后服务运行中按间隔只换 PIN，<b>长密钥/扫码链接不变</b>，已连接不断开。<br>与主界面「固定 PIN」互斥：固定开着时此项禁用。</html>");
+        SoftSwitch pinRotate = settingsToggle(Lang.t("App PIN 周期更换", "Rotate App PIN"), UserConfig.isAppPinRotate(),
+                Lang.t("<html>默认关。开后服务运行中按间隔只换 PIN，<b>长密钥/扫码链接不变</b>，已连接不断开。<br>与主界面「固定 PIN」互斥：固定开着时此项禁用。</html>",
+                        "<html>Off by default. Only the PIN changes on the interval. <b>The long key and the QR link stay.</b> Connected clients stay.<br>Exclusive with Fixed PIN.</html>"));
         IntervalEditor pinIv = new IntervalEditor(UserConfig.getAppPinRotateSec(),
                 UserConfig.getAppPinRotateUnit(),
-                "秒：10–1800。分钟：1–30。不足 1 分钟请用秒。默认 30 秒。");
+                Lang.t("秒：10–1800。分钟：1–30。不足 1 分钟请用秒。默认 30 秒。",
+                        "Seconds: 10–1800. Minutes: whole numbers 1–30. Default 30 seconds."));
         JTextField fieldPinRot = pinIv.field;
-        JPanel pinRotRow = settingsFieldRow("更换间隔", pinIv.box);
-        SoftSwitch pinSync = settingsToggle("同步更换周期到兼容模式", UserConfig.isAppPinRotateSyncWeb(),
-                "默认关。打开后，兼容模式的短码更换间隔跟这里的数字，那边不用再填。");
+        JPanel pinRotRow = settingsFieldRow(Lang.t("更换间隔", "Interval"), pinIv.box);
+        SoftSwitch pinSync = settingsToggle(Lang.t("同步更换周期到兼容模式", "Sync interval to web mode"), UserConfig.isAppPinRotateSyncWeb(),
+                Lang.t("默认关。打开后，兼容模式的短码更换间隔跟这里的数字，那边不用再填。",
+                        "Off by default. The web short-code interval follows this number."));
         final boolean[] pinMinutes = pinIv.minutes;
         Runnable syncShortUi = () -> {
             boolean on = shortCode.isSelected();
@@ -3333,23 +3537,27 @@ public class TextSendMain {
         pinRotate.addActionListener(e -> {
             if (pinRotate.isSelected() && UserConfig.isCustomPinEnabled()) {
                 pinRotate.setSelected(false);
-                flashStatus("请先关掉固定 PIN");
+                flashStatus(Lang.t("请先关掉固定 PIN", "Turn off the fixed PIN first"));
             }
             syncPinRotUi.run();
         });
         syncPinRotUi.run();
 
         JTextField fieldAuthRate = new JTextField(String.valueOf(UserConfig.getAuthRatePerMin()), 4);
-        fieldAuthRate.setToolTipText("同一 IP 每分钟最多几条授权请求；超出静默拒绝。1–60，默认 3。");
+        fieldAuthRate.setToolTipText(Lang.t(
+                "同一 IP 每分钟最多几条授权请求；超出静默拒绝。1–60，默认 3。",
+                "How many auth requests one IP may send per minute. Extra ones are ignored. 1–60, default 3."));
         softStyleField(fieldAuthRate);
         sizeDigitField(fieldAuthRate, 4);
-        JPanel rateRow = settingsFieldRow("限流（次/分·IP）", fieldAuthRate);
+        JPanel rateRow = settingsFieldRow(Lang.t("限流（次/分·IP）", "Rate (per min · IP)"), fieldAuthRate);
 
         JTextField fieldAuthCool = new JTextField(String.valueOf(UserConfig.getAuthCooldownSec()), 5);
-        fieldAuthCool.setToolTipText("点「拒绝」后该 IP 冷却期内静默拒绝。0=不冷却，最大 86400，默认 10。改短对已经在冷却的地址立刻生效。");
+        fieldAuthCool.setToolTipText(Lang.t(
+                "点「拒绝」后该 IP 冷却期内静默拒绝。0=不冷却，最大 86400，默认 10。改短对已经在冷却的地址立刻生效。",
+                "After Deny, that IP is ignored for this many seconds. 0 means no cooldown. Default 10."));
         softStyleField(fieldAuthCool);
         sizeDigitField(fieldAuthCool, 5);
-        JPanel coolRow = settingsFieldRow("拒绝后冷却（秒）", fieldAuthCool);
+        JPanel coolRow = settingsFieldRow(Lang.t("拒绝后冷却（秒）", "Deny cooldown (sec)"), fieldAuthCool);
 
         AuthBlacklistEditor blacklistEditor = new AuthBlacklistEditor(UserConfig.getAuthBlacklist(), 3);
         AuthBlacklistEditor webBlacklistEditor = new AuthBlacklistEditor(UserConfig.getWebBlacklist(), 3);
@@ -3385,16 +3593,43 @@ public class TextSendMain {
         JPanel themeRow = new JPanel(new BorderLayout(UserConfig.s(10), 0));
         themeRow.setOpaque(false);
         themeRow.setBorder(new EmptyBorder(UserConfig.s(6), UserConfig.s(2), UserConfig.s(6), UserConfig.s(2)));
-        JLabel themeLab = new JLabel("主界面主题");
+        JLabel themeLab = new JLabel(Lang.t("主界面主题", "Theme"));
         themeLab.setForeground(TEXT);
         themeLab.setFont(themeLab.getFont().deriveFont((float) UserConfig.s(13)));
         themeRow.add(themeLab, BorderLayout.WEST);
         themeRow.add(themeSeg, BorderLayout.EAST);
 
+        JPanel langSeg = new JPanel(new FlowLayout(FlowLayout.LEFT, UserConfig.s(2), UserConfig.s(2))) {
+            @Override
+            protected void paintComponent(Graphics g) {
+                Graphics2D g2 = (Graphics2D) g.create();
+                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                int arc = UserConfig.s(8);
+                g2.setColor(SET_BG);
+                g2.fillRoundRect(0, 0, getWidth(), getHeight(), arc, arc);
+                g2.dispose();
+            }
+        };
+        langSeg.setOpaque(false);
+        langSeg.add(langZh);
+        langSeg.add(langEn);
+        JPanel langRow = new JPanel(new BorderLayout(UserConfig.s(10), 0));
+        langRow.setOpaque(false);
+        langRow.setBorder(new EmptyBorder(UserConfig.s(6), UserConfig.s(2), UserConfig.s(6), UserConfig.s(2)));
+        JLabel langLab = new JLabel(Lang.t("界面语言", "Language"));
+        langLab.setForeground(TEXT);
+        langLab.setFont(langLab.getFont().deriveFont((float) UserConfig.s(13)));
+        langRow.add(langLab, BorderLayout.WEST);
+        langRow.add(langSeg, BorderLayout.EAST);
+        JPanel langCard = softCard();
+        cardAdd(langCard, langRow, true);
+        cardAdd(langCard, settingsNoteRow(Lang.t("默认中文。保存后主界面跟着换。", "Chinese by default. The main window updates after you save.")), false);
+        settingsAdd(general, settingsBlock(Lang.t("语言", "Language"), langCard), 14);
+
         JPanel themeCard = softCard();
         cardAdd(themeCard, themeRow, true);
-        cardAdd(themeCard, settingsNoteRow("默认现代。只影响主窗口，小窗保持原来的样子。"), false);
-        settingsAdd(general, settingsBlock("外观", themeCard), 14);
+        cardAdd(themeCard, settingsNoteRow(Lang.t("默认现代。只影响主窗口，小窗保持原来的样子。", "Modern by default. Only the main window changes. The mini window stays as it is.")), false);
+        settingsAdd(general, settingsBlock(Lang.t("外观", "Appearance"), themeCard), 14);
 
         JPanel discoCard = softCard();
         cardAdd(discoCard, settingsToggleRow(discover), true);
@@ -3402,68 +3637,86 @@ public class TextSendMain {
         cardAdd(discoCard, settingsToggleRow(pause), true);
         cardAdd(discoCard, settingsToggleRow(followPort), true);
         cardAdd(discoCard, portRow, true);
-        cardAdd(discoCard, settingsNoteRow("默认探测口跟随连接口（TCP / UDP 同号）。防火墙若只放行 TCP，还要放行同号 UDP。"), false);
+        cardAdd(discoCard, settingsNoteRow(Lang.t(
+                "默认探测口跟随连接口（TCP / UDP 同号）。防火墙若只放行 TCP，还要放行同号 UDP。",
+                "The discovery port follows the listen port (same number for TCP and UDP). If the firewall only allows TCP, also allow that UDP port.")), false);
 
         JPanel uiCard = softCard();
         cardAdd(uiCard, maxRow, true);
         cardAdd(uiCard, settingsToggleRow(qrFocusClose), true);
-        cardAdd(uiCard, settingsNoteRow("中键人数默认 7。弹出窗口失焦即关默认开。"), false);
+        cardAdd(uiCard, settingsNoteRow(Lang.t(
+                "中键人数默认 7。弹出窗口失焦即关默认开。",
+                "Middle-click starts with a cap of 7. Popups close when they lose focus.")), false);
 
         JPanel pinCard = softCard();
         cardAdd(pinCard, settingsToggleRow(pinRotate), true);
         cardAdd(pinCard, pinRotRow, true);
         cardAdd(pinCard, settingsToggleRow(pinSync), true);
-        cardAdd(pinCard, settingsNoteRow("周期更换默认关，间隔默认 30 秒。关掉周期更换，或固定 PIN 开着时，间隔不可改。只换 PIN，长密钥与扫码链接不变。同步默认关，打开后兼容模式的短码间隔跟这里走。"), false);
+        cardAdd(pinCard, settingsNoteRow(Lang.t(
+                "周期更换默认关，间隔默认 30 秒。关掉周期更换，或固定 PIN 开着时，间隔不可改。只换 PIN，长密钥与扫码链接不变。同步默认关，打开后兼容模式的短码间隔跟这里走。",
+                "Rotate is off by default, interval 30 seconds. The interval is locked while rotate is off or a fixed PIN is on. Only the PIN changes. Sync is off by default; when on, the web short-code interval follows this number.")), false);
 
         JPanel authCard = softCard();
         cardAdd(authCard, rateRow, true);
         cardAdd(authCard, coolRow, true);
-        cardAdd(authCard, settingsNoteRow("限流默认每分钟 3 次。冷却默认 10 秒。只拦 App；兼容模式黑名单在另一页。"), true);
+        cardAdd(authCard, settingsNoteRow(Lang.t(
+                "限流默认每分钟 3 次。冷却默认 10 秒。只拦 App；兼容模式黑名单在另一页。",
+                "Rate limit defaults to 3 per minute. Cooldown defaults to 10 seconds. This list blocks the app only. The web blocklist is on the other page.")), true);
         JPanel blWrap = new JPanel(new BorderLayout());
         blWrap.setOpaque(false);
         blWrap.setBorder(new EmptyBorder(UserConfig.s(6), UserConfig.s(2), UserConfig.s(10), UserConfig.s(2)));
         blWrap.add(blacklistEditor.root, BorderLayout.CENTER);
         cardAdd(authCard, blWrap, false);
 
-        settingsAdd(general, settingsBlock("局域网探测", discoCard), 14);
-        settingsAdd(general, settingsBlock("界面与连接", uiCard), 14);
+        settingsAdd(general, settingsBlock(Lang.t("局域网探测", "LAN discovery"), discoCard), 14);
+        settingsAdd(general, settingsBlock(Lang.t("界面与连接", "Window and connection"), uiCard), 14);
         settingsAdd(general, settingsBlock("App PIN", pinCard), 14);
-        settingsAdd(general, settingsBlock("授权与黑名单", authCard), 16);
+        settingsAdd(general, settingsBlock(Lang.t("授权与黑名单", "Auth and blocklist"), authCard), 16);
 
         JPanel webGateCard = softCard();
         cardAdd(webGateCard, settingsToggleRow(exclusive), true);
         cardAdd(webGateCard, settingsToggleRow(shortCode), true);
         cardAdd(webGateCard, settingsToggleRow(shortRotate), true);
         cardAdd(webGateCard, shortRotRow, true);
-        cardAdd(webGateCard, settingsNoteRow("短码默认关，更换默认关，间隔默认 180 秒。秒 10–1800，分钟 1–30。一般模式勾了同步后，这里跟随 PIN 间隔。"), false);
+        cardAdd(webGateCard, settingsNoteRow(Lang.t(
+                "短码默认关，更换默认关，间隔默认 180 秒。秒 10–1800，分钟 1–30。一般模式勾了同步后，这里跟随 PIN 间隔。",
+                "Short code and rotate are off by default. Interval is 180 seconds. Seconds 10–1800, minutes 1–30. Sync follows the PIN interval.")), false);
 
         JPanel bounceCard = softCard();
         cardAdd(bounceCard, settingsToggleRow(webBounce), true);
         cardAdd(bounceCard, bounceRow, true);
-        cardAdd(bounceCard, settingsNoteRow("可只填域名。默认 https，指定 http:// 才用 http；没写路径用 /r.html，写了路径就按你的。"), false);
+        cardAdd(bounceCard, settingsNoteRow(Lang.t(
+                "可只填域名。默认 https，指定 http:// 才用 http；没写路径用 /r.html，写了路径就按你的。",
+                "A domain is enough. https is the default; http:// is used only when you write it. A missing path becomes /r.html.")), false);
 
         JPanel webBlCard = softCard();
-        cardAdd(webBlCard, settingsNoteRow("只拦打开网页；App 不受影响。错码过多会自动写入。"), true);
+        cardAdd(webBlCard, settingsNoteRow(Lang.t(
+                "只拦打开网页；App 不受影响。错码过多会自动写入。",
+                "Blocks the web page only. The app is not affected. Too many wrong codes are added here automatically.")), true);
         JPanel webBlWrap = new JPanel(new BorderLayout());
         webBlWrap.setOpaque(false);
         webBlWrap.setBorder(new EmptyBorder(UserConfig.s(6), UserConfig.s(2), UserConfig.s(10), UserConfig.s(2)));
         webBlWrap.add(webBlacklistEditor.root, BorderLayout.CENTER);
         cardAdd(webBlCard, webBlWrap, false);
 
-        settingsAdd(webPage, settingsBlock("开关", webGateCard), 14);
-        settingsAdd(webPage, settingsBlock("公网跳转", bounceCard), 14);
-        settingsAdd(webPage, settingsBlock("黑名单", webBlCard), 0);
+        settingsAdd(webPage, settingsBlock(Lang.t("开关", "Switches"), webGateCard), 14);
+        settingsAdd(webPage, settingsBlock(Lang.t("公网跳转", "Public bounce"), bounceCard), 14);
+        settingsAdd(webPage, settingsBlock(Lang.t("黑名单", "Blocklist"), webBlCard), 0);
 
-        JButton resetDefaults = softButton("恢复默认设置", false);
-        resetDefaults.setToolTipText("缩放、小窗、监听、固定 PIN、探测和授权都回到默认。正在运行的服务不中断。");
+        JButton resetDefaults = softButton(Lang.t("恢复默认设置", "Reset defaults"), false);
+        resetDefaults.setToolTipText(Lang.t(
+                "缩放、小窗、监听、固定 PIN、探测和授权都回到默认。正在运行的服务不中断。",
+                "Zoom, mini window, listen port, fixed PIN, discovery, and auth return to defaults. A running server stays up."));
         final boolean[] restored = {false};
         final boolean[] wasMini = {false};
         final float[] oldScale = {1f};
         resetDefaults.addActionListener(e -> {
             int yes = JOptionPane.showConfirmDialog(general,
-                    "界面缩放、小窗、监听端口、启动即开服、固定 PIN、记住的连接、探测和授权都会回到默认。\n"
-                            + "正在运行的服务不中断，端口下次启动再生效。",
-                    "恢复默认设置", JOptionPane.YES_NO_OPTION, JOptionPane.PLAIN_MESSAGE);
+                    Lang.t("界面缩放、小窗、监听端口、启动即开服、固定 PIN、记住的连接、探测和授权都会回到默认。\n"
+                                    + "正在运行的服务不中断，端口下次启动再生效。",
+                            "Zoom, mini window, listen port, start-on-open, fixed PIN, the saved connection, discovery, and auth return to defaults.\n"
+                                    + "A running server stays up. The port applies the next time it starts."),
+                    Lang.t("恢复默认设置", "Reset defaults"), JOptionPane.YES_NO_OPTION, JOptionPane.PLAIN_MESSAGE);
             if (yes != JOptionPane.YES_OPTION) {
                 return;
             }
@@ -3499,6 +3752,7 @@ public class TextSendMain {
             webBlacklistEditor.clear();
             themeDefault.setSelected(false);
             themeModern.setSelected(true);
+            langZh.setSelected(true);
             restored[0] = true;
         });
         JPanel resetWrap = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
@@ -3516,8 +3770,8 @@ public class TextSendMain {
         pageHost.add(generalScroll, "一般");
         pageHost.add(webScroll, "兼容模式");
 
-        JToggleButton tabGeneral = settingsTabBtn("一般");
-        JToggleButton tabWeb = settingsTabBtn("兼容模式");
+        JToggleButton tabGeneral = settingsTabBtn(Lang.t("一般", "General"));
+        JToggleButton tabWeb = settingsTabBtn(Lang.t("兼容模式", "Web"));
         ButtonGroup tabGroup = new ButtonGroup();
         tabGroup.add(tabGeneral);
         tabGroup.add(tabWeb);
@@ -3548,14 +3802,17 @@ public class TextSendMain {
                 new EmptyBorder(UserConfig.s(10), UserConfig.s(14), UserConfig.s(10), UserConfig.s(14))));
         tabBar.add(segment);
 
+        String openedLang = UserConfig.getUiLang();
         String opened = settingsSignature(themeModern, discover, announce, pause, followPort, fieldDiscoPort,
                 fieldMaxClients, qrFocusClose, exclusive, shortCode, shortRotate, fieldShortRot,
                 webBounce, fieldBounce, pinRotate, fieldPinRot, fieldAuthRate, fieldAuthCool,
-                blacklistEditor, webBlacklistEditor, pinIv.minutes[0], shortIv.minutes[0], pinSync.isSelected());
+                blacklistEditor, webBlacklistEditor, pinIv.minutes[0], shortIv.minutes[0], pinSync.isSelected())
+                + "\n" + openedLang;
         settingsDirty = () -> !opened.equals(settingsSignature(themeModern, discover, announce, pause, followPort,
                 fieldDiscoPort, fieldMaxClients, qrFocusClose, exclusive, shortCode, shortRotate, fieldShortRot,
                 webBounce, fieldBounce, pinRotate, fieldPinRot, fieldAuthRate, fieldAuthCool,
-                blacklistEditor, webBlacklistEditor, pinIv.minutes[0], shortIv.minutes[0], pinSync.isSelected()));
+                blacklistEditor, webBlacklistEditor, pinIv.minutes[0], shortIv.minutes[0], pinSync.isSelected())
+                + "\n" + (langEn.isSelected() ? "en" : "zh"));
         final boolean[] closed = {false};
         final boolean[] themeRebuild = {false};
         settingsAfterClose = () -> {
@@ -3594,13 +3851,13 @@ public class TextSendMain {
         topBar.setOpaque(true);
         topBar.setBackground(CARD);
         topBar.setBorder(new EmptyBorder(UserConfig.s(10), UserConfig.s(14), UserConfig.s(10), UserConfig.s(14)));
-        JLabel settingsTitle = new JLabel("设置");
+        JLabel settingsTitle = new JLabel(Lang.t("设置", "Settings"));
         settingsTitle.setForeground(TEXT);
         settingsTitle.setFont(settingsTitle.getFont().deriveFont(Font.BOLD, (float) UserConfig.s(16)));
         JPanel topBtns = new JPanel(new FlowLayout(FlowLayout.RIGHT, UserConfig.s(8), 0));
         topBtns.setOpaque(false);
-        JButton saveBtn = softButton("保存", true);
-        JButton cancelBtn = softButton("取消", false);
+        JButton saveBtn = softButton(Lang.t("保存", "Save"), true);
+        JButton cancelBtn = softButton(Lang.t("取消", "Cancel"), false);
         topBtns.add(cancelBtn);
         topBtns.add(saveBtn);
         topBar.add(settingsTitle, BorderLayout.WEST);
@@ -3620,7 +3877,7 @@ public class TextSendMain {
         if (settingsDialog != null) {
             settingsDialog.dispose();
         }
-        settingsDialog = new JDialog(frame, "设置 · TextSend", Dialog.ModalityType.MODELESS);
+        settingsDialog = new JDialog(frame, Lang.t("设置 · TextSend", "Settings · TextSend"), Dialog.ModalityType.MODELESS);
         settingsDialog.setContentPane(settingsRoot);
         settingsDialog.setDefaultCloseOperation(WindowConstants.DO_NOTHING_ON_CLOSE);
         settingsDialog.addWindowListener(new WindowAdapter() {
@@ -3636,13 +3893,17 @@ public class TextSendMain {
         settingsHandled = false;
         settingsApply = () -> {
             String themeBefore = UserConfig.getUiTheme();
+            String langBefore = UserConfig.getUiLang();
             boolean ok = saveSettingsFromDialog(themeModern.isSelected(), discover, announce, pause, followPort,
                     fieldDiscoPort, fieldMaxClients, qrFocusClose, exclusive, shortCode, shortRotate, fieldShortRot,
                     webBounce, fieldBounce, pinRotate, fieldPinRot, fieldAuthRate, fieldAuthCool,
                     blacklistEditor, webBlacklistEditor, restored[0], pinMinutes[0], shortIv.minutes[0],
                     pinSync.isSelected());
-            if (ok && !themeBefore.equals(UserConfig.getUiTheme())) {
-                themeRebuild[0] = true;
+            if (ok) {
+                UserConfig.setUiLang(langEn.isSelected() ? "en" : "zh");
+                if (!themeBefore.equals(UserConfig.getUiTheme()) || !langBefore.equals(UserConfig.getUiLang())) {
+                    themeRebuild[0] = true;
+                }
             }
             return ok;
         };
@@ -3720,11 +3981,11 @@ public class TextSendMain {
             try {
                 port = Integer.parseInt(fieldDiscoPort.getText().trim());
             } catch (Exception ex) {
-                flashStatus("探测端口须为 1–65535");
+                flashStatus(Lang.t("探测端口须为 1–65535", "Discovery port must be 1–65535"));
                 return false;
             }
             if (!UserConfig.setLanDiscoverPort(port) && discover.isSelected()) {
-                flashStatus("探测端口须为 1–65535");
+                flashStatus(Lang.t("探测端口须为 1–65535", "Discovery port must be 1–65535"));
                 return false;
             }
         }
@@ -3732,33 +3993,33 @@ public class TextSendMain {
         try {
             maxN = Integer.parseInt(fieldMaxClients.getText().trim());
         } catch (Exception ex) {
-            flashStatus("最大客户端数须为 1–64");
+            flashStatus(Lang.t("最大客户端数须为 1–64", "Max clients must be 1–64"));
             return false;
         }
         if (!UserConfig.setMaxClients(maxN)) {
-            flashStatus("最大客户端数须为 1–64");
+            flashStatus(Lang.t("最大客户端数须为 1–64", "Max clients must be 1–64"));
             return false;
         }
         int rateN;
         try {
             rateN = Integer.parseInt(fieldAuthRate.getText().trim());
         } catch (Exception ex) {
-            flashStatus("授权限流须为 1–60");
+            flashStatus(Lang.t("授权限流须为 1–60", "Auth limit must be 1–60"));
             return false;
         }
         if (!UserConfig.setAuthRatePerMin(rateN)) {
-            flashStatus("授权限流须为 1–60");
+            flashStatus(Lang.t("授权限流须为 1–60", "Auth limit must be 1–60"));
             return false;
         }
         int coolN;
         try {
             coolN = Integer.parseInt(fieldAuthCool.getText().trim());
         } catch (Exception ex) {
-            flashStatus("冷却秒数须为 0–86400");
+            flashStatus(Lang.t("冷却秒数须为 0–86400", "Cooldown must be 0–86400 seconds"));
             return false;
         }
         if (!UserConfig.setAuthCooldownSec(coolN)) {
-            flashStatus("冷却秒数须为 0–86400");
+            flashStatus(Lang.t("冷却秒数须为 0–86400", "Cooldown must be 0–86400 seconds"));
             return false;
         }
         if (!pinSync) {
@@ -3766,7 +4027,7 @@ public class TextSendMain {
             try {
                 shortRotRaw = Integer.parseInt(fieldShortRot.getText().trim());
             } catch (Exception ex) {
-                flashStatus("请填写短码更换间隔");
+                flashStatus(Lang.t("请填写短码更换间隔", "Enter the short-code interval"));
                 return false;
             }
             String shortWhy = UserConfig.pinRotateReject(shortRotRaw, shortMinutes);
@@ -3776,7 +4037,9 @@ public class TextSendMain {
             }
             int shortRotN = shortMinutes ? shortRotRaw * 60 : shortRotRaw;
             if (!UserConfig.setWebShortCodeRotateSec(shortRotN)) {
-                flashStatus(shortMinutes ? "间隔最高 30 分钟" : "间隔须为 10–1800 秒");
+                flashStatus(shortMinutes
+                        ? Lang.t("间隔最高 30 分钟", "Maximum is 30 minutes")
+                        : Lang.t("间隔须为 10–1800 秒", "Interval must be 10–1800 seconds"));
                 return false;
             }
             UserConfig.setWebShortCodeRotateUnit(shortMinutes ? "min" : "sec");
@@ -3795,12 +4058,12 @@ public class TextSendMain {
         } else if (!bounceBase.isEmpty()) {
             // 关着也可先存基址；非法则清空并提示
             if (WebBounce.validateBase(UserConfig.normalizeBounceBase(bounceBase)) != null) {
-                flashStatus("跳转页地址无效，已清空");
+                flashStatus(Lang.t("跳转页地址无效，已清空", "Bounce URL was invalid and has been cleared"));
                 bounceBase = "";
             }
         }
         if (!UserConfig.setWebBounceBase(bounceBase)) {
-            flashStatus("跳转页地址无效");
+            flashStatus(Lang.t("跳转页地址无效", "Invalid bounce URL"));
             return false;
         }
         fieldBounce.setText(UserConfig.getWebBounceBase());
@@ -3809,7 +4072,7 @@ public class TextSendMain {
         try {
             pinRotRaw = Integer.parseInt(fieldPinRot.getText().trim());
         } catch (Exception ex) {
-            flashStatus("请填写更换间隔");
+            flashStatus(Lang.t("请填写更换间隔", "Enter the interval"));
             return false;
         }
         String pinWhy = UserConfig.pinRotateReject(pinRotRaw, pinMinutes);
@@ -3819,12 +4082,14 @@ public class TextSendMain {
         }
         int pinRotN = pinMinutes ? pinRotRaw * 60 : pinRotRaw;
         if (!UserConfig.setAppPinRotateSec(pinRotN)) {
-            flashStatus(pinMinutes ? "间隔最高 30 分钟" : "间隔须为 10–1800 秒");
+            flashStatus(pinMinutes
+                    ? Lang.t("间隔最高 30 分钟", "Maximum is 30 minutes")
+                    : Lang.t("间隔须为 10–1800 秒", "Interval must be 10–1800 seconds"));
             return false;
         }
         UserConfig.setAppPinRotateUnit(pinMinutes ? "min" : "sec");
         if (pinRotate.isSelected() && UserConfig.isCustomPinEnabled()) {
-            flashStatus("固定 PIN 开着时不能开周期更换");
+            flashStatus(Lang.t("固定 PIN 开着时不能开周期更换", "Fixed PIN is on, so PIN rotation stays off"));
             return false;
         }
         UserConfig.setAppPinRotate(pinRotate.isSelected());
@@ -3844,7 +4109,7 @@ public class TextSendMain {
         UserConfig.setWebAppExclusive(turnExclusive);
         if (turnExclusive && isServerRunning() && webBridgeAnyRunning()) {
             stopOtherWebBridge((char) 0);
-            flashStatus("已互斥：关掉了兼容模式");
+            flashStatus(Lang.t("已互斥：关掉了兼容模式", "Web mode was turned off because they cannot run together"));
         }
         UserConfig.setLanDiscoverAnnounce(announce.isSelected());
         UserConfig.setLanDiscoverPause(pause.isSelected());
@@ -3854,7 +4119,9 @@ public class TextSendMain {
         refreshAuthPending();
         applyActionTooltips();
         paintWebDialog();
-        flashStatus(restored ? "已恢复默认设置" : "设置已保存");
+        flashStatus(restored
+                ? Lang.t("已恢复默认设置", "Defaults restored")
+                : Lang.t("设置已保存", "Settings saved"));
         return true;
     }
 
@@ -3922,25 +4189,25 @@ public class TextSendMain {
         }
         if (host.isEmpty() || UserConfig.isAuthBlacklisted(host)) {
             denyAuthSilent(req);
-            SwingUtilities.invokeLater(() -> flashStatus("已忽略黑名单授权请求 " + host));
+            SwingUtilities.invokeLater(() -> flashStatus(Lang.t("已忽略黑名单授权请求 ", "Ignored a blocked auth request from ") + host));
             return;
         }
         long now = System.currentTimeMillis();
         int left = authCooldownLeftSec(host, now);
         if (left > 0) {
             denyAuthSilent(req, left);
-            SwingUtilities.invokeLater(() -> flashStatus("授权冷却中（约 " + left + " 秒），未弹出"));
+            SwingUtilities.invokeLater(() -> flashStatus(Lang.t("授权冷却中（约 ", "Auth cooldown, about ") + left + Lang.t(" 秒），未弹出", "s left. No prompt")));
             return;
         }
         if (!noteAuthHit(host, now)) {
             int again = authCooldownLeftSec(host, System.currentTimeMillis());
             denyAuthSilent(req, again);
-            SwingUtilities.invokeLater(() -> flashStatus("授权请求过频，已冷却，未弹出"));
+            SwingUtilities.invokeLater(() -> flashStatus(Lang.t("授权请求过频，已冷却，未弹出", "Too many auth requests. Cooling down, no prompt")));
             return;
         }
         if (req.clientPub == null || req.clientPub.length != LanAuth.PUB_LEN) {
             denyAuthSilent(req, 0);
-            SwingUtilities.invokeLater(() -> flashStatus("对方版本过旧，没有交换公钥"));
+            SwingUtilities.invokeLater(() -> flashStatus(Lang.t("对方版本过旧，没有交换公钥", "The other side is too old and has no public key")));
             return;
         }
         java.security.KeyPair serverKp;
@@ -3953,7 +4220,7 @@ public class TextSendMain {
             sas = LanAuth.sasCode(req.clientPub, serverPub, req.nonce);
         } catch (Exception e) {
             denyAuthSilent(req, 0);
-            SwingUtilities.invokeLater(() -> flashStatus("授权密钥协商失败"));
+            SwingUtilities.invokeLater(() -> flashStatus(Lang.t("授权密钥协商失败", "Key agreement failed")));
             return;
         }
         byte[] pendingPkt = LanAuth.encodePending(req.nonce, serverPub);
@@ -3972,7 +4239,9 @@ public class TextSendMain {
         SwingUtilities.invokeLater(() -> {
             refreshAuthPending();
             if (firstSlot || prev == null) {
-                flashStatus(sasShown.isEmpty() ? "有授权请求" : "有授权请求，核对 " + sasShown);
+                flashStatus(sasShown.isEmpty()
+                        ? Lang.t("有授权请求", "Auth request")
+                        : Lang.t("有授权请求，核对 ", "Auth request. Check ") + sasShown);
                 showSessionPopup();
             }
         });
@@ -4172,7 +4441,7 @@ public class TextSendMain {
         if (labelPinCd != null) {
             if (pinLeft >= 0) {
                 labelPinCd.setText(formatRemainSec(pinLeft));
-                labelPinCd.setToolTipText(pinLeft + " 秒后更换 PIN");
+                labelPinCd.setToolTipText(pinLeft + Lang.t(" 秒后更换 PIN", "s until the PIN changes"));
                 labelPinCd.setVisible(true);
             } else {
                 labelPinCd.setText(" ");
@@ -4181,7 +4450,8 @@ public class TextSendMain {
             }
         }
         if (miniMode && miniShowingPin && miniTextArea != null && pinLeft >= 0) {
-            miniTextArea.setToolTipText(formatRemainSec(pinLeft) + " 后更换 · 点击复制连接串");
+            miniTextArea.setToolTipText(formatRemainSec(pinLeft)
+                    + Lang.t(" 后更换 · 点击复制连接串", " until it changes · click to copy the link"));
         }
     }
 
@@ -4222,7 +4492,7 @@ public class TextSendMain {
         if (miniMode) {
             refreshMiniShared();
         }
-        flashStatus("PIN 已更换（长密钥不变，已连接不断开）");
+        flashStatus(Lang.t("PIN 已更换（长密钥不变，已连接不断开）", "PIN changed. The long key stays, and connected clients stay"));
     }
 
     private static void refreshAuthPending() {
@@ -4275,7 +4545,7 @@ public class TextSendMain {
         }
         if (pending == null) {
             if (blacklist) {
-                flashStatus("已拉黑 " + host);
+                flashStatus(Lang.t("已拉黑 ", "Blocked ") + host);
             }
             refreshAuthPending();
             return;
@@ -4286,7 +4556,7 @@ public class TextSendMain {
             if (req.clientPub == null || req.clientPub.length != LanAuth.PUB_LEN
                     || pending.serverKp == null || pending.serverPub == null) {
                 denyAuthSilent(req, 0);
-                flashStatus("对方版本过旧，没有交换公钥");
+                flashStatus(Lang.t("对方版本过旧，没有交换公钥", "The other side is too old and has no public key"));
             } else {
                 try {
                     byte[] psk = LanAuth.deriveGrantPsk(pending.serverKp, req.clientPub, req.nonce);
@@ -4294,22 +4564,26 @@ public class TextSendMain {
                     long exp = System.currentTimeMillis() + LanAuth.GRANT_TTL_MS;
                     TsServer.putLanGrantCurrent(req.host, psk, LanAuth.GRANT_TTL_MS, name);
                     replyAuth(req, LanAuth.encodeGrant(req.nonce, pending.serverPub, getServerListenPort(), exp));
-                    flashStatus(pending.sas.isEmpty() ? "已允许 " + name : "已允许 " + name + "（" + pending.sas + "）");
+                    flashStatus(pending.sas.isEmpty()
+                            ? Lang.t("已允许 ", "Allowed ") + name
+                            : Lang.t("已允许 ", "Allowed ") + name + " (" + pending.sas + ")");
                 } catch (Exception ex) {
                     denyAuthSilent(req, 0);
-                    flashStatus("授权密钥协商失败");
+                    flashStatus(Lang.t("授权密钥协商失败", "Key agreement failed"));
                 }
             }
         } else {
             TsServer.revokeLanGrantCurrent(req.host);
             if (blacklist) {
                 denyAuthSilent(req, LanAuth.DENY_HARD);
-                flashStatus("已拉黑 " + name);
+                flashStatus(Lang.t("已拉黑 ", "Blocked ") + name);
             } else {
                 applyAuthCooldown(host);
                 int cool = Math.max(0, UserConfig.getAuthCooldownSec());
                 denyAuthSilent(req, Math.min(LanAuth.DENY_HARD - 1, cool));
-                flashStatus(cool > 0 ? "已拒绝 " + name + "，冷却 " + cool + " 秒" : "已拒绝 " + name);
+                flashStatus(cool > 0
+                        ? Lang.t("已拒绝 ", "Denied ") + name + Lang.t("，冷却 ", ", cooldown ") + cool + Lang.t(" 秒", "s")
+                        : Lang.t("已拒绝 ", "Denied ") + name);
             }
         }
         refreshAuthPending();
@@ -4349,11 +4623,14 @@ public class TextSendMain {
         int alive = isServerRunning() ? TsServer.listAliveClientsCurrent().size() : 0;
         int online = alive + webListenerTotal();
         if (online == 0 && pending == 0 && !isServerRunning() && !webBridgeAnyRunning()) {
-            buttonClients.setText("在线 —");
+            buttonClients.setText(Lang.t("在线 —", "Online —"));
         } else if (pending > 0) {
-            buttonClients.setText("待授权 " + pending + " · 在线 " + online);
+            buttonClients.setText(Lang.t("待授权 ", "Pending ") + pending + Lang.t(" · 在线 ", " · online ") + online);
         } else {
-            buttonClients.setText("在线 " + online);
+            buttonClients.setText(Lang.t("在线 ", "Online ") + online);
+        }
+        if (UserConfig.isEnglish() && !miniMode) {
+            fitEnglishBar(buttonClients);
         }
     }
 
@@ -4381,27 +4658,30 @@ public class TextSendMain {
         panel.setLayout(new BoxLayout(panel, BoxLayout.Y_AXIS));
         panel.setBorder(new EmptyBorder(UserConfig.s(8), UserConfig.s(10), UserConfig.s(8), UserConfig.s(10)));
 
-        JLabel h1 = new JLabel("待授权  " + pending.size());
+        JLabel h1 = new JLabel(Lang.t("待授权  ", "Pending  ") + pending.size());
         h1.setFont(h1.getFont().deriveFont(Font.BOLD, (float) UserConfig.s(13)));
         h1.setAlignmentX(Component.LEFT_ALIGNMENT);
         panel.add(h1);
         if (pending.isEmpty()) {
-            JLabel empty = new JLabel("暂无授权请求");
+            JLabel empty = new JLabel(Lang.t("暂无授权请求", "No requests"));
             empty.setForeground(MUTED);
             empty.setAlignmentX(Component.LEFT_ALIGNMENT);
             panel.add(empty);
         }
         for (PendingAuth item : pending) {
             LanAuth.Request req = item.req;
-            String name = req.name == null || req.name.isBlank() ? "未知设备" : req.name;
+            String name = req.name == null || req.name.isBlank() ? Lang.t("未知设备", "Unknown device") : req.name;
             String label = name + "  ·  " + req.host
-                    + (item.sas.isEmpty() ? "" : "  ·  核对 " + item.sas);
+                    + (item.sas.isEmpty() ? "" : Lang.t("  ·  核对 ", "  ·  check ") + item.sas);
             JPanel row = sessionRow(label,
-                    new String[]{"允许  Alt+Y", "拒绝  Alt+N", "拉黑  Alt+B"},
                     new String[]{
-                            "核对码与对方一致后再允许（Alt+Y）。单独按 Y 不会同意",
-                            "拒绝并开始冷却，不拉黑（Alt+N）",
-                            "拉黑这个地址（Alt+B）"
+                            Lang.t("允许  Alt+Y", "Allow  Alt+Y"),
+                            Lang.t("拒绝  Alt+N", "Deny  Alt+N"),
+                            Lang.t("拉黑  Alt+B", "Block  Alt+B")},
+                    new String[]{
+                            Lang.t("核对码与对方一致后再允许（Alt+Y）。单独按 Y 不会同意", "Allow only when the check code matches (Alt+Y). Y alone does nothing"),
+                            Lang.t("拒绝并开始冷却，不拉黑（Alt+N）", "Deny and start the cooldown. Not a block (Alt+N)"),
+                            Lang.t("拉黑这个地址（Alt+B）", "Block this address (Alt+B)")
                     },
                     new Runnable[]{
                             () -> decideAuth(req.host, true, false),
@@ -4416,12 +4696,12 @@ public class TextSendMain {
         int online = clients.size() + webA.size() + webB.size();
         String cap = isServerRunning() && webA.isEmpty() && webB.isEmpty() && maxConnection > 1
                 ? " / " + maxConnection : "";
-        JLabel h2 = new JLabel("已连接  " + online + cap);
+        JLabel h2 = new JLabel(Lang.t("已连接  ", "Connected  ") + online + cap);
         h2.setFont(h2.getFont().deriveFont(Font.BOLD, (float) UserConfig.s(13)));
         h2.setAlignmentX(Component.LEFT_ALIGNMENT);
         panel.add(h2);
         if (online == 0) {
-            JLabel empty = new JLabel("还没有客户端");
+            JLabel empty = new JLabel(Lang.t("还没有客户端", "No clients yet"));
             empty.setForeground(MUTED);
             empty.setAlignmentX(Component.LEFT_ALIGNMENT);
             panel.add(empty);
@@ -4433,21 +4713,23 @@ public class TextSendMain {
             }
             String host = c.host;
             JPanel row = sessionRow(label,
-                    new String[]{"踢出  Alt+K", "拉黑  Alt+B"},
                     new String[]{
-                            "断开这台，不拉黑（Alt+K）",
-                            "拉黑并踢下线（Alt+B）"
+                            Lang.t("踢出  Alt+K", "Kick  Alt+K"),
+                            Lang.t("拉黑  Alt+B", "Block  Alt+B")},
+                    new String[]{
+                            Lang.t("断开这台，不拉黑（Alt+K）", "Disconnect this one. Not a block (Alt+K)"),
+                            Lang.t("拉黑并踢下线（Alt+B）", "Block and kick (Alt+B)")
                     },
                     new Runnable[]{
                             () -> {
                                 TsServer.kickHostCurrent(host);
-                                flashStatus("已踢下线 " + host);
+                                flashStatus(Lang.t("已踢下线 ", "Kicked ") + host);
                                 refreshConnectedClients();
                             },
                             () -> {
                                 UserConfig.addAuthBlacklist(host);
                                 TsServer.kickHostCurrent(host);
-                                flashStatus("已拉黑并踢下线 " + host);
+                                flashStatus(Lang.t("已拉黑并踢下线 ", "Blocked and kicked ") + host);
                                 refreshConnectedClients();
                             }
                     });
@@ -4458,11 +4740,15 @@ public class TextSendMain {
         addWebSessionRows(panel, webA, 'A');
 
         panel.add(Box.createVerticalStrut(UserConfig.s(8)));
-        JLabel keys = new JLabel("Alt+Y 允许 · Alt+N 拒绝 · Alt+B 拉黑 · Alt+K 踢下线 · ↑↓ 换一台");
+        JLabel keys = new JLabel(Lang.t(
+                "Alt+Y 允许 · Alt+N 拒绝 · Alt+B 拉黑 · Alt+K 踢下线 · ↑↓ 换一台",
+                "Alt+Y allow · Alt+N deny · Alt+B block · Alt+K kick · ↑↓ move"));
         keys.setForeground(MUTED);
         keys.setFont(keys.getFont().deriveFont((float) UserConfig.s(11)));
         keys.setAlignmentX(Component.LEFT_ALIGNMENT);
-        keys.setToolTipText("必须按住 Alt。待授权先对核对码再允许。单独按字母会照常进输入框。");
+        keys.setToolTipText(Lang.t(
+                "必须按住 Alt。待授权先对核对码再允许。单独按字母会照常进输入框。",
+                "Hold Alt. Match the check code before Allow. A letter alone still types into the box."));
         panel.add(keys);
         paintSessionCursor();
 
@@ -4572,7 +4858,7 @@ public class TextSendMain {
 
     private static void runSessionKey(String action) {
         if (sessionTargets.isEmpty()) {
-            flashStatus("没有可操作的设备");
+            flashStatus(Lang.t("没有可操作的设备", "Nothing to act on"));
             return;
         }
         int i = Math.max(0, Math.min(sessionCursor, sessionTargets.size() - 1));
@@ -4582,7 +4868,7 @@ public class TextSendMain {
         switch (action) {
             case "allow", "deny" -> {
                 if (!pending) {
-                    flashStatus("先用上下键选中待授权的设备");
+                    flashStatus(Lang.t("先用上下键选中待授权的设备", "Select a pending device with the up and down keys"));
                     return;
                 }
                 hideSessionPopup();
@@ -4597,25 +4883,25 @@ public class TextSendMain {
                 } else {
                     UserConfig.addAuthBlacklist(host);
                     TsServer.kickHostCurrent(host);
-                    flashStatus("已拉黑并踢下线 " + host);
+                    flashStatus(Lang.t("已拉黑并踢下线 ", "Blocked and kicked ") + host);
                     refreshConnectedClients();
                 }
             }
             case "kick" -> {
                 if (pending) {
-                    flashStatus("待授权用 N 拒绝，K 是踢下线");
+                    flashStatus(Lang.t("待授权用 N 拒绝，K 是踢下线", "N denies a pending device. K kicks a connected one"));
                     return;
                 }
                 hideSessionPopup();
                 if (t.webWay == 'A') {
                     WebBridgeA.dropListener(t.webIndex, host);
-                    flashStatus("已断开网页 " + host);
+                    flashStatus(Lang.t("已断开网页 ", "Closed the web page ") + host);
                 } else if (t.webWay == 'B') {
                     WebBridge.dropListener(t.webIndex, host);
-                    flashStatus("已断开网页 " + host);
+                    flashStatus(Lang.t("已断开网页 ", "Closed the web page ") + host);
                 } else {
                     TsServer.kickHostCurrent(host);
-                    flashStatus("已踢下线 " + host);
+                    flashStatus(Lang.t("已踢下线 ", "Kicked ") + host);
                 }
                 refreshConnectedClients();
             }
@@ -4629,11 +4915,13 @@ public class TextSendMain {
         for (int i = 0; i < hosts.size(); i++) {
             String host = hosts.get(i);
             int index = i;
-            JPanel row = sessionRow("网页 " + way + "  ·  " + host,
-                    new String[]{"断开  Alt+K", "拉黑  Alt+B"},
+            JPanel row = sessionRow(Lang.t("网页 ", "Web ") + way + "  ·  " + host,
                     new String[]{
-                            "关掉这个网页的长连接（Alt+K）",
-                            "拉黑这个地址，并断开它打开的网页（Alt+B）"
+                            Lang.t("断开  Alt+K", "Drop  Alt+K"),
+                            Lang.t("拉黑  Alt+B", "Block  Alt+B")},
+                    new String[]{
+                            Lang.t("关掉这个网页的长连接（Alt+K）", "Close this browser connection (Alt+K)"),
+                            Lang.t("拉黑这个地址，并断开它打开的网页（Alt+B）", "Block this address and drop its page (Alt+B)")
                     },
                     new Runnable[]{
                             () -> {
@@ -4642,7 +4930,7 @@ public class TextSendMain {
                                 } else {
                                     WebBridge.dropListener(index, host);
                                 }
-                                flashStatus("已断开网页 " + host);
+                                flashStatus(Lang.t("已断开网页 ", "Closed the web page ") + host);
                                 hideSessionPopup();
                                 refreshConnectedClients();
                             },
@@ -4656,13 +4944,13 @@ public class TextSendMain {
     /** 拉黑网页地址：只写入兼容模式黑名单，并断开这个地址上的网页。 */
     private static void blockWeb(String host) {
         if (host == null || host.isBlank() || "未知".equals(host)) {
-            flashStatus("这个网页没有地址，没法拉黑");
+            flashStatus(Lang.t("这个网页没有地址，没法拉黑", "This page has no address to block"));
             return;
         }
         UserConfig.addWebBlacklist(host);
         WebBridge.dropBlacklisted();
         WebBridgeA.dropBlacklisted();
-        flashStatus("已拉黑并断开网页 " + host);
+        flashStatus(Lang.t("已拉黑并断开网页 ", "Blocked and closed the web page ") + host);
         hideSessionPopup();
         refreshConnectedClients();
     }
@@ -4730,7 +5018,8 @@ public class TextSendMain {
         boolean probing = on && !paused && bindError.isBlank();
         List<LanDiscover.Peer> peers = probing ? LanDiscover.peers() : List.of();
         StringBuilder sig = new StringBuilder();
-        sig.append(on).append('|').append(paused).append('|').append(bindError).append('|').append(probing);
+        sig.append(on).append('|').append(paused).append('|').append(bindError).append('|').append(probing)
+                .append('|').append(UserConfig.getUiLang());
         for (LanDiscover.Peer peer : peers) {
             String sas = authSasByHost.getOrDefault(authHostKey(peer.host), "");
             sig.append('|').append(peer.name).append('\u0000').append(peer.host).append(':')
@@ -4750,13 +5039,13 @@ public class TextSendMain {
         if (on) {
             String titleText;
             if (paused) {
-                titleText = "已连接，探测已暂停";
+                titleText = Lang.t("已连接，探测已暂停", "Connected. Discovery is paused");
             } else if (!bindError.isBlank()) {
                 titleText = bindError;
             } else if (peers.isEmpty()) {
-                titleText = "正在探测…还没看到其他 TextSend";
+                titleText = Lang.t("正在探测…还没看到其他 TextSend", "Looking… no other TextSend yet");
             } else {
-                titleText = "局域网设备（点一下请求授权）";
+                titleText = Lang.t("局域网设备（点一下请求授权）", "LAN devices (click to ask for access)");
             }
             JPanel titleRow = new JPanel(new FlowLayout(FlowLayout.LEFT, UserConfig.s(6), 0));
             titleRow.setOpaque(false);
@@ -4782,15 +5071,15 @@ public class TextSendMain {
                         : peer.name + "  " + peer.host + ":" + peer.tcpPort;
                 if (peer.idKey != null && !peer.idKey.isBlank()
                         && idCounts.getOrDefault(peer.idKey, 0) > 1) {
-                    label += "  （可能是同一设备）";
+                    label += Lang.t("  （可能是同一设备）", "  (maybe the same device)");
                 }
                 String sas = authSasByHost.getOrDefault(authHostKey(peer.host), "");
                 JButton btn;
                 if (!sas.isEmpty()) {
                     btn = new JButton("<html>" + htmlEsc(label)
                             + "<br><span style='font-size:" + Math.max(10, UserConfig.s(11))
-                            + "pt;color:#555'>核对 " + htmlEsc(sas)
-                            + " · 再点取消</span></html>");
+                            + "pt;color:#555'>" + htmlEsc(Lang.t("核对 ", "Check ")) + htmlEsc(sas)
+                            + htmlEsc(Lang.t(" · 再点取消", " · click again to cancel")) + "</span></html>");
                 } else {
                     btn = new JButton(label);
                 }
@@ -4798,10 +5087,12 @@ public class TextSendMain {
                 btn.setFont(btn.getFont().deriveFont((float) UserConfig.s(12)));
                 btn.setHorizontalAlignment(SwingConstants.LEFT);
                 btn.setToolTipText(!sas.isEmpty()
-                        ? "核对码 " + sas + "。再点这一台取消申请"
+                        ? Lang.t("核对码 ", "Check code ") + sas + Lang.t("。再点这一台取消申请", ". Click again to cancel")
                         : (idCounts.getOrDefault(peer.idKey, 0) > 1
-                        ? "实例号相同，多半是同一进程的多网卡。点一下请求授权"
-                        : "点一下：向对方请求授权，对方允许后免 PIN 连接"));
+                        ? Lang.t("实例号相同，多半是同一进程的多网卡。点一下请求授权",
+                        "Same instance id, usually one process on several adapters. Click to ask for access")
+                        : Lang.t("点一下：向对方请求授权，对方允许后免 PIN 连接",
+                        "Click to ask. After they allow it, you connect without a PIN")));
                 btn.addActionListener(e -> applyDiscoveredPeer(peer.host, peer.tcpPort));
                 box.add(btn);
             }
@@ -4852,11 +5143,11 @@ public class TextSendMain {
             return;
         }
         if (isClientConnected || clientHandshaking) {
-            flashStatus("已连接，未改连接串");
+            flashStatus(Lang.t("已连接，未改连接串", "Already connected. The link was not changed"));
             return;
         }
         if (!UserConfig.isLanDiscover()) {
-            flashStatus("请先在设置里打开局域网探测");
+            flashStatus(Lang.t("请先在设置里打开局域网探测", "Turn on LAN discovery in Settings first"));
             return;
         }
         String hostKey = authHostKey(host);
@@ -4867,7 +5158,7 @@ public class TextSendMain {
         }
         authWaitHost = hostKey;
         authCancelEarly = false;
-        flashStatus("正在请求授权 " + host + "…");
+        flashStatus(Lang.t("正在请求授权 ", "Asking ") + host + Lang.t("…", " for permission…"));
         int udpPort = UserConfig.getLanDiscoverPort();
         java.util.function.Consumer<String> onSas = code -> SwingUtilities.invokeLater(() -> {
             if (code != null && !code.isBlank()) {
@@ -4900,7 +5191,7 @@ public class TextSendMain {
                     if (area != null) {
                         area.setText(uri);
                     }
-                    flashStatus("已获授权，正在连接 " + host);
+                    flashStatus(Lang.t("已获授权，正在连接 ", "Allowed. Connecting to ") + host);
                     startClient();
                 });
             } catch (Exception e) {
@@ -4909,7 +5200,7 @@ public class TextSendMain {
                         authSasByHost.remove(hostKey);
                         lanPeerSig = "";
                         refreshLanPeers();
-                        flashStatus("已取消授权申请");
+                        flashStatus(Lang.t("已取消授权申请", "Auth request cancelled"));
                     });
                     return;
                 }
@@ -4982,35 +5273,82 @@ public class TextSendMain {
         statusFlashTimer.start();
     }
 
-    private static void showWebBridge() {
-        if (webDialog != null && !webDialog.isDisplayable()) {
-            webDialog = null;
+    /** 中文沿用原来的固定宽度。英文按文字排开，窗口不够就加宽。 */
+    private static void layoutWebChrome() {
+        if (webPowerBtn == null) {
+            return;
         }
-        if (webDialog == null) {
-            webDialog = new JDialog(frame, "兼容模式", false);
-            webDialog.setAlwaysOnTop(true);
-            webDialog.setDefaultCloseOperation(JDialog.HIDE_ON_CLOSE);
-            JPanel box = new JPanel(new BorderLayout(0, UserConfig.s(8)));
-            box.setBackground(CARD);
-            box.setBorder(new EmptyBorder(UserConfig.s(12), UserConfig.s(12), UserConfig.s(12), UserConfig.s(12)));
-            webWayB = new JButton("B 加密");
-            webWayA = new JButton("A 明文");
-            webWayC = new JButton("C 证书");
-            webWayA.setToolTipText("明文加令牌。和 B、C 不能同时开。");
-            webWayB.setToolTipText("正文加密。和 A、C 不能同时开。");
-            webWayC.setToolTipText("HTTPS。根证书可选，不装时浏览器会提示不受信任。和 A、B 不能同时开。");
-            webWayB.addActionListener(e -> showWebWay('B'));
-            webWayA.addActionListener(e -> showWebWay('A'));
-            webWayC.addActionListener(e -> showWebWay('C'));
-            Dimension waySz = new Dimension(UserConfig.s(96), UserConfig.s(32));
-            for (JButton b : List.of(webWayB, webWayA, webWayC)) {
+        if (!UserConfig.isEnglish()) {
+            Dimension waySz = new Dimension(UserConfig.s(128), UserConfig.s(32));
+            for (JButton b : List.of(webWayA, webWayB, webWayC)) {
+                if (b == null) {
+                    continue;
+                }
                 b.setPreferredSize(waySz);
                 b.setMinimumSize(waySz);
                 b.setMaximumSize(waySz);
                 b.setMargin(new Insets(4, 8, 4, 8));
                 b.setFont(b.getFont().deriveFont((float) UserConfig.s(13)));
             }
-            JPanel ways = new JPanel(new GridLayout(1, 3, UserConfig.s(6), 0));
+            fixToolbarButton(webPowerBtn, 160);
+            fixToolbarButton(webRefreshBtn, 96);
+            fixToolbarButton(webCaBtn, 96);
+            return;
+        }
+        fitEnglishBar(webWayA);
+        fitEnglishBar(webWayB);
+        fitEnglishBar(webWayC);
+        fitEnglishBar(webPowerBtn);
+        fitEnglishBar(webRefreshBtn);
+        fitEnglishBar(webCaBtn);
+        if (webDialog == null) {
+            return;
+        }
+        int ways = UserConfig.s(6) * 2;
+        for (JButton b : List.of(webWayA, webWayB, webWayC)) {
+            if (b != null) {
+                ways += b.getPreferredSize().width;
+            }
+        }
+        int port = webPowerBtn.getPreferredSize().width + UserConfig.s(160);
+        if (webRefreshBtn != null) {
+            port += webRefreshBtn.getPreferredSize().width;
+        }
+        if (webCaBtn != null) {
+            port += webCaBtn.getPreferredSize().width;
+        }
+        Insets frameInsets = webDialog.getInsets();
+        int need = Math.max(ways, port) + UserConfig.s(40) + frameInsets.left + frameInsets.right;
+        int minW = Math.max(UserConfig.s(340), need);
+        webDialog.setMinimumSize(new Dimension(minW, UserConfig.s(500)));
+        if (webDialog.getWidth() > 0 && webDialog.getWidth() < minW) {
+            webDialog.setSize(minW, Math.max(webDialog.getHeight(), UserConfig.s(500)));
+        }
+    }
+
+    private static void showWebBridge() {
+        if (webDialog != null && !webDialog.isDisplayable()) {
+            webDialog = null;
+        }
+        if (webDialog == null) {
+            webDialog = new JDialog(frame, Lang.t("兼容模式", "Web"), false);
+            webDialog.setAlwaysOnTop(true);
+            webDialog.setDefaultCloseOperation(JDialog.HIDE_ON_CLOSE);
+            JPanel box = new JPanel(new BorderLayout(0, UserConfig.s(8)));
+            box.setBackground(CARD);
+            box.setBorder(new EmptyBorder(UserConfig.s(12), UserConfig.s(12), UserConfig.s(12), UserConfig.s(12)));
+            webWayB = new JButton(Lang.t("B 加密", "B encrypted"));
+            webWayA = new JButton(Lang.t("A 明文", "A plain"));
+            webWayC = new JButton(Lang.t("C 证书", "C cert"));
+            webWayA.setToolTipText(Lang.t("明文加令牌。和 B、C 不能同时开。", "Plain text plus a token. Cannot run with B or C."));
+            webWayB.setToolTipText(Lang.t("正文加密。和 A、C 不能同时开。", "Encrypted body. Cannot run with A or C."));
+            webWayC.setToolTipText(Lang.t("HTTPS。根证书可选，不装时浏览器会提示不受信任。和 A、B 不能同时开。", "HTTPS. The root cert is optional. Cannot run with A or B."));
+            webWayB.addActionListener(e -> showWebWay('B'));
+            webWayA.addActionListener(e -> showWebWay('A'));
+            webWayC.addActionListener(e -> showWebWay('C'));
+            JPanel ways = new JPanel(UserConfig.isEnglish()
+                    ? new FlowLayout(FlowLayout.LEFT, UserConfig.s(6), 0)
+                    : new GridLayout(1, 3, UserConfig.s(6), 0));
             ways.setOpaque(false);
             ways.setAlignmentX(Component.LEFT_ALIGNMENT);
             ways.setMaximumSize(new Dimension(Integer.MAX_VALUE, UserConfig.s(36)));
@@ -5021,7 +5359,7 @@ public class TextSendMain {
             webHintLabel.setForeground(MUTED);
             webHintLabel.setFont(webHintLabel.getFont().deriveFont((float) UserConfig.s(12)));
             webHintLabel.setAlignmentX(Component.LEFT_ALIGNMENT);
-            webStateLabel = new JLabel("未启动");
+            webStateLabel = new JLabel(Lang.t("未启动", "Not running"));
             webStateLabel.setForeground(TEXT);
             webStateLabel.setFont(webStateLabel.getFont().deriveFont((float) UserConfig.s(13)));
             webStateLabel.setAlignmentX(Component.LEFT_ALIGNMENT);
@@ -5030,7 +5368,7 @@ public class TextSendMain {
             webShortLabel.setFont(webShortLabel.getFont().deriveFont(Font.BOLD, (float) UserConfig.s(18)));
             webShortLabel.setAlignmentX(Component.LEFT_ALIGNMENT);
             webShortLabel.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-            webShortLabel.setToolTipText("点击复制网页短码");
+            webShortLabel.setToolTipText(Lang.t("点击复制网页短码", "Click to copy the short code"));
             webShortLabel.addMouseListener(new MouseAdapter() {
                 @Override
                 public void mouseClicked(MouseEvent e) {
@@ -5039,21 +5377,22 @@ public class TextSendMain {
             });
             webPortField = new JTextField(6);
             sizeDigitField(webPortField, 6);
-            webPowerBtn = new JButton("启动");
-            webPowerBtn.setToolTipText("<html>左键：启动或停止<br>右键：启动，并用默认浏览器打开链接。已经在跑则只打开。</html>");
-            webRefreshBtn = new JButton("刷新会话");
-            webCaBtn = new JButton("根证书");
-            webCaBtn.setToolTipText("可选。打开根证书。装进手机并信任后，浏览器不再提示不安全。");
+            webPowerBtn = new JButton(Lang.t("启动", "Start"));
+            webPowerBtn.setToolTipText(Lang.t(
+                    "<html>左键：启动或停止<br>右键：启动，并用默认浏览器打开链接。已经在跑则只打开。</html>",
+                    "<html>Left: start or stop<br>Right: start and open the link. If it is already running, only open it.</html>"));
+            webRefreshBtn = new JButton(Lang.t("刷新会话", "Refresh"));
+            webCaBtn = new JButton(Lang.t("根证书", "Root cert"));
+            webCaBtn.setToolTipText(Lang.t(
+                    "可选。打开根证书。装进手机并信任后，浏览器不再提示不安全。",
+                    "Optional. Open the root cert. Trust it on the phone and the browser warning goes away."));
             webCaBtn.addActionListener(e -> openCaCert());
-            // 固定同高；启动按钮留够「切换并启动」的宽度
-            fixToolbarButton(webPowerBtn, 112);
-            fixToolbarButton(webRefreshBtn, 96);
-            fixToolbarButton(webCaBtn, 80);
+            layoutWebChrome();
             JPanel portRow = new JPanel(new FlowLayout(FlowLayout.LEFT, UserConfig.s(6), 0));
             portRow.setOpaque(false);
             portRow.setAlignmentX(Component.LEFT_ALIGNMENT);
             portRow.setMaximumSize(new Dimension(Integer.MAX_VALUE, UserConfig.s(72)));
-            JLabel portLabel = new JLabel("端口");
+            JLabel portLabel = new JLabel(Lang.t("端口", "Port"));
             portLabel.setForeground(TEXT);
             portLabel.setFont(portLabel.getFont().deriveFont((float) UserConfig.s(13)));
             portRow.add(portLabel);
@@ -5103,7 +5442,7 @@ public class TextSendMain {
             webQrPanel.setBackground(Color.WHITE);
             webQrPanel.setPreferredSize(new Dimension(qrSide, qrSide));
             webQrPanel.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-            webQrPanel.setToolTipText("点击复制链接");
+            webQrPanel.setToolTipText(Lang.t("点击复制链接", "Click to copy the link"));
             webQrPanel.addMouseListener(new MouseAdapter() {
                 @Override
                 public void mouseClicked(MouseEvent e) {
@@ -5120,7 +5459,7 @@ public class TextSendMain {
             webUrlArea.setFont(webUrlArea.getFont().deriveFont((float) UserConfig.s(12)));
             webUrlArea.setBorder(new EmptyBorder(UserConfig.s(6), UserConfig.s(6), UserConfig.s(6), UserConfig.s(6)));
             webUrlArea.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-            webUrlArea.setToolTipText("用默认浏览器打开");
+            webUrlArea.setToolTipText(Lang.t("用默认浏览器打开", "Open in the default browser"));
             webUrlArea.addMouseListener(new MouseAdapter() {
                 @Override
                 public void mouseClicked(MouseEvent e) {
@@ -5159,6 +5498,7 @@ public class TextSendMain {
                     JComponent.WHEN_IN_FOCUSED_WINDOW);
             webDialog.setMinimumSize(new Dimension(UserConfig.s(340), UserConfig.s(500)));
             webDialog.pack();
+            layoutWebChrome();
         }
         if (webDialogTimer != null) {
             webDialogTimer.stop();
@@ -5252,14 +5592,14 @@ public class TextSendMain {
         if (UserConfig.isWebBridgeASkipWarn()) {
             return true;
         }
-        JCheckBox skip = new JCheckBox("不再询问");
+        JCheckBox skip = new JCheckBox(Lang.t("不再询问", "Don't ask again"));
         Object[] msg = {
-                "A 明文：消息在局域网里不加密，能抓包的人可能看到内容。",
-                "请只在可信网络使用，不要发密码/验证码。",
-                "需要加密请用「B 加密」。A/B 同时只能开一档。",
+                Lang.t("A 明文：消息在局域网里不加密，能抓包的人可能看到内容。", "A plain: messages are not encrypted. Anyone on the LAN who can capture packets may read them."),
+                Lang.t("请只在可信网络使用，不要发密码/验证码。", "Use it only on a network you trust. Do not send passwords or codes."),
+                Lang.t("需要加密请用「B 加密」。A/B 同时只能开一档。", "Use B encrypted when you need encryption. A and B cannot run together."),
                 skip
         };
-        int r = JOptionPane.showConfirmDialog(webDialog, msg, "开启兼容（未加密）",
+        int r = JOptionPane.showConfirmDialog(webDialog, msg, Lang.t("开启兼容（未加密）", "Start plain web"),
                 JOptionPane.OK_CANCEL_OPTION, JOptionPane.WARNING_MESSAGE);
         if (r != JOptionPane.OK_OPTION) {
             return false;
@@ -5278,11 +5618,11 @@ public class TextSendMain {
         try {
             port = Integer.parseInt(webPortField.getText().trim());
         } catch (NumberFormatException e) {
-            JOptionPane.showMessageDialog(webDialog, "端口要在 1–65535", "兼容模式", JOptionPane.WARNING_MESSAGE);
+            JOptionPane.showMessageDialog(webDialog, Lang.t("端口要在 1–65535", "Port must be 1–65535"), Lang.t("兼容模式", "Web"), JOptionPane.WARNING_MESSAGE);
             return;
         }
         if (port < 1 || port > 65535) {
-            JOptionPane.showMessageDialog(webDialog, "端口要在 1–65535", "兼容模式", JOptionPane.WARNING_MESSAGE);
+            JOptionPane.showMessageDialog(webDialog, Lang.t("端口要在 1–65535", "Port must be 1–65535"), Lang.t("兼容模式", "Web"), JOptionPane.WARNING_MESSAGE);
             return;
         }
         UserConfig.setWebBridgePort(port);
@@ -5296,8 +5636,8 @@ public class TextSendMain {
                     WebBridgeA.rebind(port);
                 }
             } catch (Exception e) {
-                String msg = e.getMessage() == null ? "改端口失败" : e.getMessage();
-                JOptionPane.showMessageDialog(webDialog, msg, "兼容模式", JOptionPane.ERROR_MESSAGE);
+                String msg = e.getMessage() == null ? Lang.t("改端口失败", "Could not change the port") : e.getMessage();
+                JOptionPane.showMessageDialog(webDialog, msg, Lang.t("兼容模式", "Web"), JOptionPane.ERROR_MESSAGE);
             }
             refreshRunningChrome();
             paintWebDialog();
@@ -5319,8 +5659,8 @@ public class TextSendMain {
                 WebBridge.start(port);
             }
         } catch (Exception e) {
-            String msg = e.getMessage() == null ? "启动失败" : e.getMessage();
-            JOptionPane.showMessageDialog(webDialog, msg, "兼容模式", JOptionPane.ERROR_MESSAGE);
+            String msg = e.getMessage() == null ? Lang.t("启动失败", "Could not start") : e.getMessage();
+            JOptionPane.showMessageDialog(webDialog, msg, Lang.t("兼容模式", "Web"), JOptionPane.ERROR_MESSAGE);
         }
         refreshRunningChrome();
         paintWebDialog();
@@ -5367,9 +5707,12 @@ public class TextSendMain {
         styleWayButton(webWayC, webWayShown == 'C');
         if (webHintLabel != null) {
             String html = switch (webWayShown) {
-                case 'A' -> "<html>明文，靠扫码令牌。和 B、C 不能同时开。</html>";
-                case 'C' -> "<html>HTTPS，正文仍加密。页面上可以安装证书，也有清除步骤。不装也能用，浏览器会提示不受信任。</html>";
-                default -> "<html>正文加密。点二维码复制，点链接打开。</html>";
+                case 'A' -> Lang.t("<html>明文，靠扫码令牌。和 B、C 不能同时开。</html>",
+                        "<html>Plain text, scan token. Cannot run with B or C.</html>");
+                case 'C' -> Lang.t("<html>HTTPS，正文仍加密。页面上可以安装证书，也有清除步骤。不装也能用，浏览器会提示不受信任。</html>",
+                        "<html>HTTPS, body still encrypted. The root cert is optional. The browser warns if it is not installed.</html>");
+                default -> Lang.t("<html>正文加密。点二维码复制，点链接打开。</html>",
+                        "<html>Encrypted body. Click the QR to copy, click the link to open.</html>");
             };
             webHintLabel.setText(html);
         }
@@ -5401,19 +5744,19 @@ public class TextSendMain {
         int savedPort = UserConfig.getWebBridgePort();
         String state;
         if (System.currentTimeMillis() < webCopiedUntil) {
-            state = "已复制链接";
+            state = Lang.t("已复制链接", "Link copied");
         } else if (onThis) {
             if (!session) {
-                state = "会话已过期。点「刷新会话」再扫一次。";
+                state = Lang.t("会话已过期。点「刷新会话」再扫一次。", "Session expired. Refresh, then scan again.");
             } else if (webWayShown == 'C') {
-                state = "HTTPS 0.0.0.0:" + livePort + "  ·  手机 " + listeners;
+                state = "HTTPS 0.0.0.0:" + livePort + Lang.t("  ·  手机 ", "  ·  phones ") + listeners;
             } else {
-                state = "监听 0.0.0.0:" + livePort + "  ·  手机 " + listeners;
+                state = Lang.t("监听 ", "Listening ") + "0.0.0.0:" + livePort + Lang.t("  ·  手机 ", "  ·  phones ") + listeners;
             }
         } else if (active != 0) {
-            state = "当前在跑 " + active + "（:" + livePort + "）。在此启动会关掉它。";
+            state = Lang.t("当前在跑 ", "Running ") + active + " (:" + livePort + Lang.t(")。在此启动会关掉它。", "). Starting here stops it.");
         } else {
-            state = "未启动";
+            state = Lang.t("未启动", "Not running");
         }
         webStateLabel.setText(state);
         String code = onThis && session
@@ -5423,27 +5766,28 @@ public class TextSendMain {
             if (code != null) {
                 long cd = wayA ? WebBridgeA.shortCodeRemainSec() : WebBridge.shortCodeRemainSec();
                 if (cd >= 0) {
-                    webShortLabel.setText("网页短码  " + code + "   " + formatRemainSec(cd));
-                    webShortLabel.setToolTipText("点击复制 · " + cd + " 秒后更换");
+                    webShortLabel.setText(Lang.t("网页短码  ", "Short code  ") + code + "   " + formatRemainSec(cd));
+                    webShortLabel.setToolTipText(Lang.t("点击复制 · ", "Click to copy · ") + cd + Lang.t(" 秒后更换", "s until it changes"));
                 } else {
-                    webShortLabel.setText("网页短码  " + code);
-                    webShortLabel.setToolTipText("点击复制网页短码");
+                    webShortLabel.setText(Lang.t("网页短码  ", "Short code  ") + code);
+                    webShortLabel.setToolTipText(Lang.t("点击复制网页短码", "Click to copy the short code"));
                 }
                 webShortLabel.setVisible(true);
             } else {
                 webShortLabel.setText(" ");
-                webShortLabel.setToolTipText("点击复制网页短码");
+                webShortLabel.setToolTipText(Lang.t("点击复制网页短码", "Click to copy the short code"));
                 webShortLabel.setVisible(UserConfig.isWebShortCodeEnabled() && onThis);
                 if (UserConfig.isWebShortCodeEnabled() && onThis && !session) {
-                    webShortLabel.setText("网页短码（会话已过期）");
+                    webShortLabel.setText(Lang.t("网页短码（会话已过期）", "Short code (session expired)"));
                 } else if (UserConfig.isWebShortCodeEnabled() && !onThis) {
-                    webShortLabel.setText("网页短码（启动后显示）");
+                    webShortLabel.setText(Lang.t("网页短码（启动后显示）", "Short code (shown after start)"));
                 } else {
                     webShortLabel.setVisible(false);
                 }
             }
         }
-        webPowerBtn.setText(onThis ? "停止" : (active != 0 ? "切换并启动" : "启动"));
+        webPowerBtn.setText(onThis ? Lang.t("停止", "Stop") : (active != 0 ? Lang.t("切换并启动", "Switch and start") : Lang.t("启动", "Start")));
+        layoutWebChrome();
         webRefreshBtn.setEnabled(onThis);
         if (!webPortField.isFocusOwner()) {
             int show = active != 0 ? livePort : savedPort;
@@ -5457,8 +5801,8 @@ public class TextSendMain {
                 : null;
         if (lanUrl == null) {
             webQrImage = null;
-            webQrPlaceholder = onThis ? "会话已过期，点「刷新会话」"
-                    : (active != 0 ? ("正在跑 " + active + "，点「切换并启动」") : "启动后显示二维码");
+            webQrPlaceholder = onThis ? Lang.t("会话已过期，点「刷新会话」", "Session expired. Tap Refresh")
+                    : (active != 0 ? (Lang.t("正在跑 ", "Running ") + active + Lang.t("，点「切换并启动」", ". Tap Switch and start")) : Lang.t("启动后显示二维码", "The QR appears after you start"));
             webUrlArea.setText("");
             webQrShown = null;
             if (webQrPanel != null) {
@@ -5469,11 +5813,11 @@ public class TextSendMain {
         String url = WebBounce.forQr(lanUrl);
         if (url == null) {
             webQrImage = null;
-            webQrPlaceholder = "公网跳转已开，请在设置里填 https 跳转页";
+            webQrPlaceholder = Lang.t("公网跳转已开，请在设置里填 https 跳转页", "Public bounce is on. Set an https bounce page in Settings");
             webUrlArea.setText(lanUrl);
             webQrShown = null;
             if (webStateLabel != null && System.currentTimeMillis() >= webCopiedUntil) {
-                webStateLabel.setText("跳转页未配置：二维码暂停，下方仍是局域网链接");
+                webStateLabel.setText(Lang.t("跳转页未配置：二维码暂停，下方仍是局域网链接", "Bounce page is missing. QR is paused. The LAN link is below"));
             }
             if (webQrPanel != null) {
                 webQrPanel.repaint();
@@ -5484,10 +5828,12 @@ public class TextSendMain {
         if (UserConfig.isWebBounceEnabled() && webStateLabel != null
                 && System.currentTimeMillis() >= webCopiedUntil
                 && onThis && session
-                && !webStateLabel.getText().startsWith("已复制")) {
+                && !webStateLabel.getText().startsWith(Lang.t("已复制", "Link copied"))
+                && !webStateLabel.getText().startsWith("Short code")) {
             String prev = webStateLabel.getText();
-            if (prev != null && !prev.contains("经公网跳转")) {
-                webStateLabel.setText(prev + "  ·  经公网跳转");
+            String via = Lang.t("  ·  经公网跳转", "  ·  via public link");
+            if (prev != null && !prev.contains("经公网跳转") && !prev.contains("via public link")) {
+                webStateLabel.setText(prev + via);
             }
         }
         if (url.equals(webQrShown) && webQrImage != null) {
@@ -5498,7 +5844,7 @@ public class TextSendMain {
             webQrShown = url;
         } catch (Exception e) {
             webQrImage = null;
-            webQrPlaceholder = "二维码生成失败";
+            webQrPlaceholder = Lang.t("二维码生成失败", "Could not make the QR");
             webQrShown = null;
         }
         if (webQrPanel != null) {
@@ -5511,14 +5857,14 @@ public class TextSendMain {
             java.nio.file.Path cert = LanCert.caCertificate();
             copyText(cert.toAbsolutePath().toString());
             if (webStateLabel != null) {
-                webStateLabel.setText("已复制根证书路径");
+                webStateLabel.setText(Lang.t("已复制根证书路径", "Root cert path copied"));
             }
             if (Desktop.isDesktopSupported() && Desktop.getDesktop().isSupported(Desktop.Action.OPEN)) {
                 Desktop.getDesktop().open(cert.toFile());
             }
         } catch (Exception e) {
-            String msg = e.getMessage() == null ? "打不开根证书" : e.getMessage();
-            JOptionPane.showMessageDialog(webDialog, msg, "兼容模式", JOptionPane.ERROR_MESSAGE);
+            String msg = e.getMessage() == null ? Lang.t("打不开根证书", "Cannot open the root cert") : e.getMessage();
+            JOptionPane.showMessageDialog(webDialog, msg, Lang.t("兼容模式", "Web"), JOptionPane.ERROR_MESSAGE);
         }
     }
 
@@ -5537,7 +5883,7 @@ public class TextSendMain {
         copyText(code);
         webCopiedUntil = System.currentTimeMillis() + 2500;
         if (webStateLabel != null) {
-            webStateLabel.setText("已复制网页短码");
+            webStateLabel.setText(Lang.t("已复制网页短码", "Short code copied"));
         }
     }
 
@@ -5552,7 +5898,7 @@ public class TextSendMain {
         copyText(url);
         webCopiedUntil = System.currentTimeMillis() + 1200;
         if (webStateLabel != null) {
-            webStateLabel.setText("已复制链接");
+            webStateLabel.setText(Lang.t("已复制链接", "Link copied"));
         }
     }
 
@@ -5573,12 +5919,12 @@ public class TextSendMain {
             // 下面统一提示
         }
         if (webStateLabel != null) {
-            webStateLabel.setText("打不开默认浏览器");
+            webStateLabel.setText(Lang.t("打不开默认浏览器", "Cannot open the default browser"));
         }
     }
 
     private static void showHelp() {
-        String text = """
+        String zh = """
                 TextSend PC  ·  协议 v1  ·  %s
 
                 —— 按钮 ——
@@ -5667,7 +6013,98 @@ public class TextSendMain {
                 · 程序目录不能写时（系统安装包）：主目录下仅一份 .textsend.properties。
                 · 不建 ~/.config。保存项含 maxClients、authRatePerMin、authCooldownSec、authBlacklist、webBlacklist、lanDiscover* 等。
                 · 「启动即开服」默认关；会记住上次选的监听 IP，换网后该 IP 不在网卡列表则自动重选。
-                """.formatted(VERSION);
+                """;
+        String en = """
+                TextSend PC  ·  protocol v1  ·  %s
+
+                —— Buttons ——
+                · Start, left click: one client, and open the QR. Middle: up to N clients (Settings, default 7). Right: one client, no QR. Click again to stop.
+                · Send: an image preview goes first; selected queued files go next; otherwise the text box. Ctrl+Enter does the same.
+                · Files: left click adds files, right click uses the system picker. You still press Send.
+                · Cancel: stop this transfer, including a file the browser is sending. The queue stays. A partial file can resume.
+                · Browse: add files. Shift+Browse picks folders.
+                · Remove: take the selection off the queue. Disk files stay.
+                · Downloads: open this computer's Downloads/TextSend.
+                · QR: open the connection QR by hand. Esc closes it.
+                · To: on the fixed-PIN row. Both is the default. App only never falls through to the web page. Web only never uses the app. If the app server is off, Both can still reach the web page.
+                · Web: on the listen row. A is plain, B is encrypted, C is a certificate. Only one runs, on the web port (default 54301). C is HTTPS and the body stays encrypted. The root cert is optional. Left click starts or stops. Right click starts and opens the browser.
+                · Online: pending requests, app clients, and browser sessions. Match the check code, then allow, deny, or block. Hold Alt: Alt+Y allow, Alt+N deny, Alt+B block, Alt+K kick. Up and down move the highlight.
+                · Settings: discovery, rate limit, cooldown, blocklists, and the client cap.
+                · Help: this page. F1 opens it too.
+                · Mini: a small window that stays on top. Click again or press Esc for the full window.
+
+                —— Server ——
+                · Pick the adapter IP and port, then Start.
+                · You can change the IP while running. The QR and the link follow. You do not have to stop.
+                · Left click: one client, and the QR.
+                · Middle click: up to N clients (Settings, default 7, range 1–64).
+                · Right click: one client, no QR.
+                · Start on open is off by default. The last listen IP is remembered.
+                · Fixed PIN uses the same 8 digits every start. Off by default: a random PIN and a long key.
+                · PIN card: click copies the ts://…/kPIN link. Double-click copies the 8-digit PIN.
+                · Key card: click copies the PSK link. Double-click copies the long key.
+
+                —— Client ——
+                · Paste ts://IP/k... and Connect. The port can be omitted. The default is 54300.
+                · Remember last fills the IP, port, and PIN next time. Off by default. The long key is not saved.
+                · LAN discovery is off by default. When it is on, this client lists TextSend servers on the LAN.
+                · Click a device to ask the server. Both sides show the same check code. Then allow, deny, or block. With the list open, hold Alt: Y allow, N deny, B block, K kick. Up and down move. A letter alone types into the box.
+                · Auth rate defaults to 3 per minute per IP. Deny cooldown defaults to 10 seconds. The app blocklist and the web blocklist are separate.
+                · The connection is TCP. Discovery is UDP. By default the discovery port matches the listen port.
+                · If the firewall allows only TCP, a phone can still connect, but discovery packets cannot arrive. Also allow that UDP port. Pause while connected is on by default.
+                · The server's connected list can kick one client without a restart.
+                · Do not type only an IP. A PIN link uses 8 digits. A scanned link uses the long key.
+                · The box clears only after the handshake. A failure or Disconnect keeps the link.
+
+                —— A phone cannot connect (Android 14) ——
+                · The PC says TCP is up, then times out at 0/8: usually the phone's network accelerator, not the PIN.
+                · Ask them to toggle airplane mode, then Wi-Fi, or turn off dual-channel / game acceleration.
+                · Do not put the same subnet on both Ethernet and a USB adapter.
+
+                —— Mini ——
+                · Mini stays on top. Click it again or press Esc for the full window.
+
+                —— Input ——
+                · In the full window, typing or Ctrl+V goes to the text box when the window is focused. An image is previewed first.
+                · Ctrl+Z undo. Ctrl+Y or Ctrl+Shift+Z redo. Mac uses Cmd.
+                · Browse, left click: the Java dialog. Right click: the system picker.
+                · Files send one by one. You can add more while a send is running.
+                · Click, Ctrl, Shift, Ctrl+A, and Delete work in the list.
+                · Send transmits the selection. Unselected rows are not added automatically.
+                · The other side saves into Downloads/TextSend and adds (1) on a name clash. Downloads opens that folder.
+                · Images up to 20MB can land on the clipboard. Larger ones are saved as files.
+                · Ctrl+V shows a preview. View opens it. Send transmits it. Backspace clears it.
+                · Shift+Browse picks folders and rebuilds the relative paths. Symlinks are not followed unless the box is on.
+                · Sending the same file again can resume. There is no manual offset picker.
+                · Several clients: you are told how many will receive it.
+
+                —— Shortcuts ——
+                · Ctrl+Shift+W / Ctrl+Q: quit
+                · Ctrl+Enter: send
+                · Ctrl+O: add files
+                · Ctrl+V: paste into the box, or preview an image
+                · Esc: mini window back to the full window
+                · F1: help
+                · Online list: hold Alt. Y allow, N deny, B block, K kick. Up and down move. Esc closes the list
+
+                —— Zoom ——
+                · Scroll on the percent by the title: ±1%%. Hold Ctrl: ±0.1%%.
+                · Double-click the percent: 100%%.
+                · Range 50%%–300%%. It is saved at once.
+
+                —— QR ——
+                · Left-click Start opens the QR. It closes when a client connects.
+                · Opened from the QR button, it stays up. Esc closes it.
+                · Popups close when they lose focus, by default. The main window stays. Unsaved settings ask first.
+                · At a high zoom the whole code stays visible. You can drag the window larger.
+
+                —— Config file ——
+                · First choice: textsend.properties next to the program.
+                · If that folder is not writable: one .textsend.properties in the home directory.
+                · No ~/.config directory. Saved items include maxClients, auth limits, blocklists, and lanDiscover*.
+                · Start on open is off. The last listen IP is remembered, and dropped if that adapter is gone.
+                """;
+        String text = Lang.t(zh, en).formatted(VERSION);
         JTextArea area = new JTextArea(text);
         area.setEditable(false);
         area.setLineWrap(true);
@@ -5691,7 +6128,9 @@ public class TextSendMain {
                         Desktop.getDesktop().browse(URI.create("https://github.com/rmshadows/TextSend_Desktop"));
                     }
                 } catch (Exception ex) {
-                    JOptionPane.showMessageDialog(helpDialog, "打不开浏览器", "帮助", JOptionPane.ERROR_MESSAGE);
+                    JOptionPane.showMessageDialog(helpDialog,
+                            Lang.t("打不开浏览器", "Cannot open the browser"),
+                            Lang.t("帮助", "Help"), JOptionPane.ERROR_MESSAGE);
                 }
             }
         });
@@ -5704,7 +6143,7 @@ public class TextSendMain {
             return;
         }
         JOptionPane helpPane = new JOptionPane(helpBox, JOptionPane.PLAIN_MESSAGE);
-        helpDialog = helpPane.createDialog(frame, "帮助 · TextSend " + VERSION);
+        helpDialog = helpPane.createDialog(frame, Lang.t("帮助 · TextSend ", "Help · TextSend ") + VERSION);
         helpDialog.setModalityType(Dialog.ModalityType.MODELESS);
         helpDialog.setResizable(true);
         helpDialog.pack();
@@ -5787,7 +6226,7 @@ public class TextSendMain {
                         return true;
                     }
                 } catch (Exception e) {
-                    flashStatus("拖入失败: " + e.getMessage());
+                    flashStatus(Lang.t("拖入失败: ", "Drop failed: ") + e.getMessage());
                 }
                 return false;
             }
@@ -5950,7 +6389,7 @@ public class TextSendMain {
                         return true;
                     }
                 } catch (Exception e) {
-                    flashStatus("拖入失败: " + e.getMessage());
+                    flashStatus(Lang.t("拖入失败: ", "Drop failed: ") + e.getMessage());
                     return false;
                 }
                 return textTh != null && textTh.importData(support);
@@ -5971,6 +6410,64 @@ public class TextSendMain {
         });
     }
 
+    /** 文件表只建一次。换语言后要改已有按钮和表头，不能等下次 new。 */
+    private static void refreshFileChrome() {
+        if (buttonBrowse != null) {
+            buttonBrowse.setText(Lang.t("浏览", "Browse"));
+        }
+        if (buttonInbox != null) {
+            buttonInbox.setText(Lang.t("下载目录", "Downloads"));
+        }
+        if (buttonRemoveFiles != null) {
+            buttonRemoveFiles.setText(Lang.t("移除", "Remove"));
+        }
+        if (checkFollowLinks != null) {
+            checkFollowLinks.setText(Lang.t("软链", "Symlinks"));
+        }
+        if (labelFileQueue != null) {
+            labelFileQueue.setToolTipText(Lang.t(
+                    "点击展开或收起。文件可以拖到这一行或下面的列表",
+                    "Click to expand or collapse. Drop files on this row or the list"));
+            refreshFileQueueLabel();
+        }
+        if (fileTable != null) {
+            fileTable.setToolTipText(Lang.t(
+                    "拖入文件显示路径。点选 / Ctrl 多选 / Shift 连选 / Ctrl+A 全选 / Delete 移除",
+                    "Drop files to see the path. Click, Ctrl, Shift, Ctrl+A, Delete"));
+        }
+        if (fileTable != null && fileTable.getColumnModel().getColumnCount() >= 4) {
+            String[] cols = {
+                    Lang.t("序号", "#"),
+                    Lang.t("文件名", "Name"),
+                    Lang.t("所在路径", "Path"),
+                    Lang.t("大小", "Size")
+            };
+            for (int i = 0; i < cols.length; i++) {
+                fileTable.getColumnModel().getColumn(i).setHeaderValue(cols[i]);
+            }
+            if (fileTable.getTableHeader() != null) {
+                fileTable.getTableHeader().repaint();
+            }
+            JPopupMenu popup = fileTable.getComponentPopupMenu();
+            if (popup != null && popup.getComponentCount() >= 7) {
+                String[] names = {
+                        Lang.t("全选", "Select all"),
+                        Lang.t("移除所选", "Remove selected"),
+                        null,
+                        Lang.t("浏览添加…", "Add files…"),
+                        Lang.t("系统选择…", "System picker…"),
+                        null,
+                        Lang.t("打开下载目录", "Open downloads")
+                };
+                for (int i = 0; i < names.length; i++) {
+                    if (names[i] != null && popup.getComponent(i) instanceof JMenuItem item) {
+                        item.setText(names[i]);
+                    }
+                }
+            }
+        }
+    }
+
     private static void ensureFileTable() {
         if (fileTable != null) {
             fileTable.updateUI();
@@ -5987,6 +6484,7 @@ public class TextSendMain {
             if (buttonRemoveFiles != null) {
                 buttonRemoveFiles.updateUI();
             }
+            refreshFileChrome();
             return;
         }
         fileTable = new JTable(fileModel);
@@ -6002,7 +6500,9 @@ public class TextSendMain {
         fileTable.setBackground(Color.WHITE);
         fileTable.setForeground(TEXT);
         fileTable.setGridColor(new Color(0xE0E0E0));
-        fileTable.setToolTipText("拖入文件显示路径。点选 / Ctrl 多选 / Shift 连选 / Ctrl+A 全选 / Delete 移除");
+        fileTable.setToolTipText(Lang.t(
+                "拖入文件显示路径。点选 / Ctrl 多选 / Shift 连选 / Ctrl+A 全选 / Delete 移除",
+                "Drop files to see the path. Click, Ctrl, Shift, Ctrl+A, Delete"));
         fileTable.getColumnModel().getColumn(0).setPreferredWidth(48);
         fileTable.getColumnModel().getColumn(0).setMaxWidth(64);
         fileTable.getColumnModel().getColumn(0).setMinWidth(40);
@@ -6095,7 +6595,9 @@ public class TextSendMain {
 
         labelFileQueue = new JLabel();
         labelFileQueue.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-        labelFileQueue.setToolTipText("点击展开或收起。文件可以拖到这一行或下面的列表");
+        labelFileQueue.setToolTipText(Lang.t(
+                "点击展开或收起。文件可以拖到这一行或下面的列表",
+                "Click to expand or collapse. Drop files on this row or the list"));
         labelFileQueue.addMouseListener(new MouseAdapter() {
             @Override
             public void mouseClicked(MouseEvent e) {
@@ -6104,8 +6606,10 @@ public class TextSendMain {
                 }
             }
         });
-        buttonBrowse = makeMainButton("浏览", false);
-        buttonBrowse.setToolTipText("左键选文件；Shift+左键打勾选多个文件夹（按相对路径重建）。右键：系统文件选择框");
+        buttonBrowse = makeMainButton(Lang.t("浏览", "Browse"), false);
+        buttonBrowse.setToolTipText(Lang.t(
+                "左键选文件；Shift+左键打勾选多个文件夹（按相对路径重建）。右键：系统文件选择框",
+                "Left: pick files. Shift+left: pick folders. Right: system picker"));
         buttonBrowse.addActionListener(e -> {
             if ((e.getModifiers() & ActionEvent.SHIFT_MASK) != 0) {
                 pickFolderTree();
@@ -6121,18 +6625,24 @@ public class TextSendMain {
                 }
             }
         });
-        buttonInbox = makeMainButton("下载目录", false);
-        buttonInbox.setToolTipText("打开本机「下载/TextSend」（收到的文件落在这里）");
+        buttonInbox = makeMainButton(Lang.t("下载目录", "Downloads"), false);
+        buttonInbox.setToolTipText(Lang.t(
+                "打开本机「下载/TextSend」（收到的文件落在这里）",
+                "Open Downloads/TextSend, where received files land"));
         buttonInbox.addActionListener(e -> openInboxDir());
         fixToolbarButton(buttonInbox, 96);
-        buttonRemoveFiles = makeMainButton("移除", false);
-        buttonRemoveFiles.setToolTipText("从列表去掉所选（不删磁盘上的文件）");
+        buttonRemoveFiles = makeMainButton(Lang.t("移除", "Remove"), false);
+        buttonRemoveFiles.setToolTipText(Lang.t(
+                "从列表去掉所选（不删磁盘上的文件）",
+                "Remove the selection from the list. Files on disk stay"));
         buttonRemoveFiles.addActionListener(e -> removeSelectedQueuedFiles());
         fixToolbarButton(buttonBrowse, 72);
         fixToolbarButton(buttonRemoveFiles, 72);
-        checkFollowLinks = new JCheckBox("软链");
+        checkFollowLinks = new JCheckBox(Lang.t("软链", "Symlinks"));
         checkFollowLinks.setOpaque(false);
-        checkFollowLinks.setToolTipText("发送文件夹时跟随符号链接（默认关）");
+        checkFollowLinks.setToolTipText(Lang.t(
+                "发送文件夹时跟随符号链接（默认关）",
+                "Follow symlinks when sending a folder. Off by default"));
         checkFollowLinks.setSelected(UserConfig.isFollowSymlinks());
         checkFollowLinks.addActionListener(e -> UserConfig.setFollowSymlinks(checkFollowLinks.isSelected()));
 
@@ -6152,7 +6662,7 @@ public class TextSendMain {
         filePanel.setOpaque(false);
         filePanel.add(fileHead, BorderLayout.NORTH);
         filePanel.add(scrollFiles, BorderLayout.CENTER);
-        refreshFileQueueLabel();
+        refreshFileChrome();
     }
 
     private static void setFileListExpanded(boolean expanded) {
@@ -6283,13 +6793,13 @@ public class TextSendMain {
             }
         }
         if (files == 0) {
-            flashStatus("文件夹是空的或无法读取");
+            flashStatus(Lang.t("文件夹是空的或无法读取", "The folder is empty or unreadable"));
             return;
         }
         if (trees == 1) {
-            flashStatus("已加入文件夹 " + FileNames.sanitize(dirs.get(0).getName()) + "（" + files + " 个文件）");
+            flashStatus(Lang.t("已加入文件夹 ", "Added folder ") + FileNames.sanitize(dirs.get(0).getName()) + Lang.t("（", " (") + files + Lang.t(" 个文件）", " files)"));
         } else {
-            flashStatus("已加入 " + trees + " 个文件夹（" + files + " 个文件）");
+            flashStatus(Lang.t("已加入 ", "Added ") + trees + Lang.t(" 个文件夹（", " folders (") + files + Lang.t(" 个文件）", " files)"));
         }
     }
 
@@ -6301,7 +6811,7 @@ public class TextSendMain {
     private static int enqueueFolder(File root, boolean announce) {
         if (root == null || !root.isDirectory()) {
             if (announce) {
-                flashStatus("请选择文件夹");
+                flashStatus(Lang.t("请选择文件夹", "Choose a folder"));
             }
             return 0;
         }
@@ -6349,13 +6859,13 @@ public class TextSendMain {
             });
         } catch (IOException e) {
             if (announce) {
-                flashStatus("读取文件夹失败: " + e.getMessage());
+                flashStatus(Lang.t("读取文件夹失败: ", "Could not read the folder: ") + e.getMessage());
             }
             return 0;
         }
         if (files.isEmpty()) {
             if (announce) {
-                flashStatus("文件夹是空的或无法读取");
+                flashStatus(Lang.t("文件夹是空的或无法读取", "The folder is empty or unreadable"));
             }
             return 0;
         }
@@ -6475,16 +6985,16 @@ public class TextSendMain {
             if (Desktop.isDesktopSupported()
                     && Desktop.getDesktop().isSupported(Desktop.Action.OPEN)) {
                 Desktop.getDesktop().open(dir.toFile());
-                flashStatus("已打开 下载/" + FileNames.FOLDER);
+                flashStatus(Lang.t("已打开 下载/", "Opened Downloads/") + FileNames.FOLDER);
                 return;
             }
             if (!openInboxFallback(dir)) {
-                flashStatus("无法打开: " + dir);
+                flashStatus(Lang.t("无法打开: ", "Cannot open: ") + dir);
             } else {
-                flashStatus("已打开 下载/" + FileNames.FOLDER);
+                flashStatus(Lang.t("已打开 下载/", "Opened Downloads/") + FileNames.FOLDER);
             }
         } catch (Exception e) {
-            flashStatus("无法打开下载目录: " + e.getMessage());
+            flashStatus(Lang.t("无法打开下载目录: ", "Cannot open the downloads folder: ") + e.getMessage());
         }
     }
 
@@ -6565,7 +7075,7 @@ public class TextSendMain {
                 continue;
             }
             if (fileQueue.size() >= Protocol.FILE_BATCH_MAX) {
-                flashStatus("待发列表最多 " + Protocol.FILE_BATCH_MAX + " 个");
+                flashStatus(Lang.t("待发列表最多 ", "The queue holds at most ") + Protocol.FILE_BATCH_MAX + Lang.t(" 个", ""));
                 break;
             }
             String key = fileKey(f);
@@ -6596,17 +7106,19 @@ public class TextSendMain {
         refreshFileQueueLabel();
         if (added == 0) {
             if (dup > 0) {
-                flashStatus("已在列表中");
+                flashStatus(Lang.t("已在列表中", "Already in the list"));
             }
             return;
         }
         int queued = appendToSendQueue(justAdded);
-        String msg = queued > 0 ? "已追加 " + queued + " 个，将依次发送" : "已加入 " + added + " 个文件";
+        String msg = queued > 0
+                ? Lang.t("已追加 ", "Added ") + queued + Lang.t(" 个，将依次发送", ". They will send in order")
+                : Lang.t("已加入 ", "Added ") + added + Lang.t(" 个文件", " files");
         if (dup > 0) {
-            msg += "，跳过重复 " + dup;
+            msg += Lang.t("，跳过重复 ", ". Skipped duplicates ") + dup;
         }
         if (miniMode && !fileBusy) {
-            msg += " · 回大窗可选后发送";
+            msg += Lang.t(" · 回大窗可选后发送", " · Open the full window to choose and send");
         }
         flashStatus(msg);
     }
@@ -6743,7 +7255,7 @@ public class TextSendMain {
         }
         refreshRunningChrome();
         if (skippedSending) {
-            flashStatus("正在发送的文件不能移除，可点取消");
+            flashStatus(Lang.t("正在发送的文件不能移除，可点取消", "A file that is sending cannot be removed. Tap Cancel"));
         }
     }
 
@@ -6775,7 +7287,7 @@ public class TextSendMain {
             return;
         }
         String arrow = fileListExpanded ? "▼ " : "▶ ";
-        labelFileQueue.setText(arrow + "待发文件（" + fileQueue.size()
+        labelFileQueue.setText(arrow + Lang.t("待发文件（", "Queued (") + fileQueue.size()
                 + (queueTree.isEmpty() ? "/" + Protocol.FILE_BATCH_MAX : "") + "）");
     }
 
@@ -6785,11 +7297,11 @@ public class TextSendMain {
         }
         if (fileBusy) {
             int n = appendToSendQueue(files);
-            flashStatus(n > 0 ? "已追加 " + n + " 个，将依次发送" : "已在发送队列中");
+            flashStatus(n > 0 ? Lang.t("已追加 ", "Added ") + n + Lang.t(" 个，将依次发送", ". They will send in order") : Lang.t("已在发送队列中", "Already in the send queue"));
             return;
         }
         if (sending) {
-            flashStatus("正在发送");
+            flashStatus(Lang.t("正在发送", "Sending"));
             return;
         }
         if (!readyToSend()) {
@@ -6804,7 +7316,7 @@ public class TextSendMain {
         }
         if (!treeBatch && files.size() > Protocol.FILE_BATCH_MAX) {
             files = new ArrayList<>(files.subList(0, Protocol.FILE_BATCH_MAX));
-            flashStatus("一次最多 " + Protocol.FILE_BATCH_MAX + " 个，已截取前 " + Protocol.FILE_BATCH_MAX + " 个");
+            flashStatus(Lang.t("一次最多 ", "At most ") + Protocol.FILE_BATCH_MAX + Lang.t(" 个，已截取前 ", " at a time. Kept the first ") + Protocol.FILE_BATCH_MAX + Lang.t(" 个", ""));
         }
         int peers = 1;
         if (isServerMode) {
@@ -6816,17 +7328,17 @@ public class TextSendMain {
             peers = route.app ? Math.max(0, TsServer.aliveCountCurrent()) : 0;
             if (route.app && peers > 1) {
                 StringBuilder sb = new StringBuilder();
-                sb.append("将发给 ").append(peers).append(" 台已连接设备。\n\n");
+                sb.append(Lang.t("将发给 ", "Send to ")).append(peers).append(Lang.t(" 台已连接设备。\n\n", " connected devices.\n\n"));
                 int show = Math.min(files.size(), 8);
                 for (int i = 0; i < show; i++) {
                     sb.append("· ").append(files.get(i).getName()).append('\n');
                 }
                 if (files.size() > 8) {
-                    sb.append("… 共 ").append(files.size()).append(" 个文件\n");
+                    sb.append(Lang.t("… 共 ", "… ")).append(files.size()).append(Lang.t(" 个文件\n", " files\n"));
                 }
-                sb.append("\n对面保存到「下载/").append(FileNames.FOLDER)
-                        .append("」；较小的图片会进剪贴板。");
-                int r = JOptionPane.showConfirmDialog(frame, sb.toString(), "发送文件",
+                sb.append(Lang.t("\n对面保存到「下载/", "\nThey save under Downloads/")).append(FileNames.FOLDER)
+                        .append(Lang.t("」；较小的图片会进剪贴板。", ". Smaller pictures also go to the clipboard."));
+                int r = JOptionPane.showConfirmDialog(frame, sb.toString(), Lang.t("发送文件", "Send files"),
                         JOptionPane.OK_CANCEL_OPTION, JOptionPane.QUESTION_MESSAGE);
                 if (r != JOptionPane.OK_OPTION) {
                     return;
@@ -6891,7 +7403,7 @@ public class TextSendMain {
                                 if (n > 0) {
                                     got += n;
                                 } else if (!route.web) {
-                                    err = n < 0 ? "服务未运行" : "没有已连接的客户端";
+                                    err = n < 0 ? Lang.t("服务未运行", "Server is not running") : Lang.t("没有已连接的客户端", "No client is connected");
                                     break sendMore;
                                 }
                             }
@@ -6900,13 +7412,13 @@ public class TextSendMain {
                                 if (n > 0) {
                                     got++;
                                 } else if (got == 0) {
-                                    err = n == -1 ? "文件超过 20GB"
-                                            : (n == -2 ? "网页收件已满，请在手机上清空" : "兼容模式会话已过期");
+                                    err = n == -1 ? Lang.t("文件超过 20GB", "File is over 20GB")
+                                            : (n == -2 ? Lang.t("网页收件已满，请在手机上清空", "The web inbox is full. Clear it on the phone") : Lang.t("兼容模式会话已过期", "Web session expired"));
                                     break sendMore;
                                 }
                             }
                             if (got == 0) {
-                                err = "没有发送口";
+                                err = Lang.t("没有发送口", "Nowhere to send");
                                 break sendMore;
                             }
                         } else {
@@ -6940,15 +7452,15 @@ public class TextSendMain {
                     }
                 }
                 if (cancelFileSend.get() && err == null) {
-                    err = "已取消";
+                    err = Lang.t("已取消", "Cancelled");
                 }
             } catch (Exception e) {
                 e.printStackTrace();
                 String m = e.getMessage();
                 if (m != null && m.contains("cancelled")) {
-                    err = "已取消";
+                    err = Lang.t("已取消", "Cancelled");
                 } else {
-                    err = "发送失败: " + m;
+                    err = Lang.t("发送失败: ", "Send failed: ") + m;
                 }
             } finally {
                 if (err != null || cancelFileSend.get()) {
@@ -6978,9 +7490,9 @@ public class TextSendMain {
                 if (fail != null && sent == 0) {
                     flashStatus(fail);
                 } else if (fail != null) {
-                    flashStatus("已发送 " + sent + " 个，" + fail);
+                    flashStatus(Lang.t("已发送 ", "Sent ") + sent + Lang.t(" 个，", ". ") + fail);
                 } else {
-                    flashStatus("已发送 " + sent + " 个文件");
+                    flashStatus(Lang.t("已发送 ", "Sent ") + sent + Lang.t(" 个文件", " files"));
                 }
             });
         }, "ts-send-file").start();
@@ -6990,25 +7502,44 @@ public class TextSendMain {
         if (isServerMode) {
             SendRoute route = routeSend();
             if (route.block != null || (!route.app && !route.web)) {
-                flashStatus(route.block == null ? "没有发送口" : route.block);
+                flashStatus(route.block == null ? Lang.t("没有发送口", "Nowhere to send") : route.block);
                 return false;
             }
             return true;
         }
         if (!isClientConnected || clientPeer == null || !clientPeer.isAlive()) {
-            flashStatus("尚未握手或已断开");
+            flashStatus(Lang.t("尚未握手或已断开", "Not connected"));
             return false;
         }
         return true;
     }
 
+    private static void refreshPasteButtons(Container box) {
+        for (Component child : box.getComponents()) {
+            if (child instanceof JButton button) {
+                String text = button.getText();
+                if ("查看大图".equals(text) || "View".equals(text)) {
+                    button.setText(Lang.t("查看大图", "View"));
+                } else if ("清除".equals(text) || "Clear".equals(text)) {
+                    button.setText(Lang.t("清除", "Clear"));
+                }
+            } else if (child instanceof Container nested) {
+                refreshPasteButtons(nested);
+            }
+        }
+    }
+
     private static void ensurePastePreview() {
         if (pastePreview != null) {
+            refreshPasteButtons(pastePreview);
+            if (pastePreviewThumb != null) {
+                pastePreviewThumb.setToolTipText(Lang.t("点击查看大图", "Click to view it larger"));
+            }
             return;
         }
         pastePreviewThumb = new JLabel();
         pastePreviewThumb.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-        pastePreviewThumb.setToolTipText("点击查看大图");
+        pastePreviewThumb.setToolTipText(Lang.t("点击查看大图", "Click to view it larger"));
         pastePreviewThumb.addMouseListener(new MouseAdapter() {
             @Override
             public void mouseClicked(MouseEvent e) {
@@ -7019,10 +7550,10 @@ public class TextSendMain {
         });
         pastePreviewText = new JLabel(" ");
         pastePreviewText.setForeground(MUTED);
-        JButton view = new JButton("查看大图");
+        JButton view = new JButton(Lang.t("查看大图", "View"));
         view.setMargin(new Insets(0, 6, 0, 6));
         view.addActionListener(e -> showPastePreviewLarge());
-        JButton clear = new JButton("清除");
+        JButton clear = new JButton(Lang.t("清除", "Clear"));
         clear.setMargin(new Insets(0, 6, 0, 6));
         clear.addActionListener(e -> clearPastePreview());
         JPanel east = new JPanel();
@@ -7255,7 +7786,7 @@ public class TextSendMain {
         }
         settingsPrompt = true;
         try {
-            int a = JOptionPane.showConfirmDialog(d, "设置有改动，是否保存？", "设置",
+            int a = JOptionPane.showConfirmDialog(d, Lang.t("设置有改动，是否保存？", "Settings have changed. Save them?"), Lang.t("设置", "Settings"),
                     JOptionPane.YES_NO_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
             if (a == JOptionPane.YES_OPTION) {
                 if (settingsApply != null && settingsApply.getAsBoolean()) {
@@ -7340,16 +7871,17 @@ public class TextSendMain {
             int nh = UserConfig.s(48);
             int nw = Math.max(1, w * nh / Math.max(1, h));
             pastePreviewThumb.setIcon(new ImageIcon(img.getScaledInstance(nw, nh, Image.SCALE_SMOOTH)));
-            pastePreviewText.setText("图片预览 " + w + "×" + h + "  ·  点发送才传，可查看大图");
+            pastePreviewText.setText(Lang.t("图片预览 ", "Preview ") + w + "×" + h
+                    + Lang.t("  ·  点发送才传，可查看大图", "  ·  Send to transfer. You can view it larger"));
             pastePreview.setVisible(true);
             if (root != null) {
                 root.revalidate();
                 root.repaint();
             }
-            flashStatus("图片已放入输入区，点发送才传");
+            flashStatus(Lang.t("图片已放入输入区，点发送才传", "Picture is in the box. Tap Send to transfer it"));
             return true;
         } catch (Exception e) {
-            flashStatus("无法预览剪贴板图片: " + e.getMessage());
+            flashStatus(Lang.t("无法预览剪贴板图片: ", "Cannot preview the clipboard picture: ") + e.getMessage());
             return false;
         }
     }
@@ -7361,7 +7893,7 @@ public class TextSendMain {
                 img = ImageIO.read(pastePreviewFile);
                 pastePreviewImage = img;
             } catch (IOException e) {
-                flashStatus("无法打开大图: " + e.getMessage());
+                flashStatus(Lang.t("无法打开大图: ", "Cannot open the picture: ") + e.getMessage());
                 return;
             }
         }
@@ -7445,7 +7977,7 @@ public class TextSendMain {
 
     private static void showQr() {
         if (lastConnectUri == null || lastConnectUri.isEmpty()) {
-            flashStatus("请先启动服务");
+            flashStatus(Lang.t("请先启动服务", "Start the server first"));
             return;
         }
         try {
@@ -7489,7 +8021,9 @@ public class TextSendMain {
             };
             qrPanel.setBackground(Color.WHITE);
             qrPanel.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-            qrPanel.setToolTipText("点击复制连接串；拖动窗口边角可放大（始终显示完整图案）");
+            qrPanel.setToolTipText(Lang.t(
+                    "点击复制连接串；拖动窗口边角可放大（始终显示完整图案）",
+                    "Click to copy the link. Drag the corner to enlarge. The whole code stays visible"));
             qrPanel.addMouseListener(new MouseAdapter() {
                 @Override
                 public void mouseClicked(MouseEvent e) {
@@ -7497,7 +8031,7 @@ public class TextSendMain {
                         return;
                     }
                     copyText(lastConnectUri);
-                    flashStatus("已复制连接串");
+                    flashStatus(Lang.t("已复制连接串", "Link copied"));
                 }
             });
             qrPanel.addComponentListener(new ComponentAdapter() {
@@ -7522,12 +8056,12 @@ public class TextSendMain {
             uriArea.setForeground(TEXT);
             uriArea.setFont(uriArea.getFont().deriveFont((float) UserConfig.s(12)));
             uriArea.setBorder(new EmptyBorder(UserConfig.s(6), UserConfig.s(6), UserConfig.s(6), UserConfig.s(6)));
-            uriArea.setToolTipText("单击复制连接串");
+            uriArea.setToolTipText(Lang.t("单击复制连接串", "Click to copy the link"));
             uriArea.addMouseListener(new MouseAdapter() {
                 @Override
                 public void mouseClicked(MouseEvent e) {
                     copyText(lastConnectUri);
-                    flashStatus("已复制连接串");
+                    flashStatus(Lang.t("已复制连接串", "Link copied"));
                 }
             });
             panel.add(qrPanel, BorderLayout.CENTER);
@@ -7544,7 +8078,7 @@ public class TextSendMain {
             qrDialog.setVisible(true);
         } catch (Throwable e) {
             e.printStackTrace();
-            flashStatus("二维码生成失败: " + e);
+            flashStatus(Lang.t("二维码生成失败: ", "Could not make the QR: ") + e);
         }
     }
 
@@ -7607,7 +8141,7 @@ public class TextSendMain {
         }
         String pin = fieldCustomPin.getText().trim();
         if (!pin.isEmpty() && !UserConfig.isValidPin(pin)) {
-            flashStatus("PIN 须为 8 位数字");
+            flashStatus(Lang.t("PIN 须为 8 位数字", "PIN must be 8 digits"));
             fieldCustomPin.setText(UserConfig.getCustomPin());
             if (checkCustomPin != null) {
                 checkCustomPin.setSelected(UserConfig.isCustomPinEnabled());
