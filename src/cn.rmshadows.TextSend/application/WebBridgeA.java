@@ -801,8 +801,8 @@ public final class WebBridgeA {
         SwingUtilities.invokeLater(() -> {
             boolean onClip = clipImage != null && PasteUtil.setClipboardImage(clipImage);
             TextSendMain.noteWeb(onClip
-                    ? Lang.t("收到图片 ", "Picture ") + shown + Lang.t("，已放入剪贴板", " is on the clipboard")
-                    : Lang.t("收到文件 ", "File ") + shown);
+                    ? Lang.t("picture") + shown + Lang.t("is_on_the_clipboard")
+                    : Lang.t("file") + shown);
         });
         ex.getResponseHeaders().set("Cache-Control", "no-store");
         ex.sendResponseHeaders(204, -1);
@@ -981,8 +981,8 @@ public final class WebBridgeA {
         SwingUtilities.invokeLater(() -> {
             boolean onClip = clipImage != null && PasteUtil.setClipboardImage(clipImage);
             TextSendMain.noteWeb(onClip
-                    ? Lang.t("收到图片 ", "Picture ") + shown + Lang.t("，已放入剪贴板", " is on the clipboard")
-                    : Lang.t("收到文件 ", "File ") + shown);
+                    ? Lang.t("picture") + shown + Lang.t("is_on_the_clipboard")
+                    : Lang.t("file") + shown);
         });
         ex.getResponseHeaders().set("Cache-Control", "no-store");
         ex.sendResponseHeaders(204, -1);

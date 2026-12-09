@@ -929,18 +929,18 @@ public final class UserConfig {
     public static String pinRotateReject(int raw, boolean minutes) {
         if (minutes) {
             if (raw < 1) {
-                return Lang.t("间隔最低 1 分钟，不足 1 分钟请改用秒", "Minimum is 1 minute. Use seconds for less than a minute");
+                return Lang.t("minimum_is_1_minute_use_seconds_for_less");
             }
             if (raw > 30) {
-                return Lang.t("间隔最高 30 分钟", "Maximum is 30 minutes");
+                return Lang.t("maximum_is_30_minutes");
             }
             return null;
         }
         if (raw < 10) {
-            return Lang.t("间隔最低 10 秒", "Minimum is 10 seconds");
+            return Lang.t("minimum_is_10_seconds");
         }
         if (raw > 1800) {
-            return Lang.t("间隔最高 30 分钟（1800 秒）", "Maximum is 30 minutes (1800 seconds)");
+            return Lang.t("maximum_is_30_minutes_1800_seconds");
         }
         return null;
     }
