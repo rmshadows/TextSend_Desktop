@@ -182,7 +182,7 @@ public final class LanCert {
             exts.add(extension(new byte[]{0x55, 0x1d, 0x25}, false, ekuServer()));
             exts.add(extension(new byte[]{0x55, 0x1d, 0x11}, false, san(hosts)));
         }
-        byte[] extBytes = explicit(3, seq(concat(exts.toArray(byte[][]::new))));
+        byte[] extBytes = explicit(3, seq(concat(exts.toArray(new byte[exts.size()][]))));
         return seq(concat(version, integer(serial), algId(), name(issuerCn), validity,
                 name(subjectCn), spki, extBytes));
     }
@@ -247,7 +247,7 @@ public final class LanCert {
             }
             names.add(context(2, host.getBytes(StandardCharsets.US_ASCII)));
         }
-        return seq(concat(names.toArray(byte[][]::new)));
+        return seq(concat(names.toArray(new byte[names.size()][])));
     }
 
     private static byte[] akiSeq(byte[] ski) {

@@ -82,7 +82,7 @@ import static java.util.concurrent.TimeUnit.SECONDS;
  * 置顶 = 紧凑小窗；非置顶 = 大 UI（单击复制连接串，双击复制 PIN/密钥）。
  */
 public class TextSendMain {
-    public static final String VERSION = "5.0.78";
+    public static final String VERSION = "5.0.79";
 
     @Deprecated public static final String SERVER_ID = "-200";
     @Deprecated public static final String FB_MSG = "cn.rmshadows.TextSend.ServerStatusFeedback";
@@ -3382,6 +3382,37 @@ public class TextSendMain {
 
         SoftSwitch discover = settingsToggle(Lang.t("lan_discovery"), UserConfig.isLanDiscover(),
                 Lang.t("off_by_default_others_can_see_this_pc_an"));
+        JToggleButton discoAuto = settingsTabBtn(Lang.t("auto_scan"));
+        JToggleButton discoManual = settingsTabBtn(Lang.t("manual_scan"));
+        ButtonGroup discoMode = new ButtonGroup();
+        discoMode.add(discoAuto);
+        discoMode.add(discoManual);
+        discoAuto.setSelected(UserConfig.isLanDiscoverAuto());
+        discoManual.setSelected(!UserConfig.isLanDiscoverAuto());
+        discoAuto.setEnabled(UserConfig.isLanDiscover());
+        discoManual.setEnabled(UserConfig.isLanDiscover());
+        JPanel discoSeg = new JPanel(new FlowLayout(FlowLayout.LEFT, UserConfig.s(2), UserConfig.s(2))) {
+            @Override
+            protected void paintComponent(Graphics g) {
+                Graphics2D g2 = (Graphics2D) g.create();
+                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                int arc = UserConfig.s(8);
+                g2.setColor(SET_BG);
+                g2.fillRoundRect(0, 0, getWidth(), getHeight(), arc, arc);
+                g2.dispose();
+            }
+        };
+        discoSeg.setOpaque(false);
+        discoSeg.add(discoAuto);
+        discoSeg.add(discoManual);
+        JPanel discoModeRow = new JPanel(new BorderLayout(UserConfig.s(10), 0));
+        discoModeRow.setOpaque(false);
+        discoModeRow.setBorder(new EmptyBorder(UserConfig.s(6), UserConfig.s(2), UserConfig.s(6), UserConfig.s(2)));
+        JLabel discoModeLab = new JLabel(Lang.t("discovery_mode"));
+        discoModeLab.setForeground(TEXT);
+        discoModeLab.setFont(discoModeLab.getFont().deriveFont((float) UserConfig.s(13)));
+        discoModeRow.add(discoModeLab, BorderLayout.WEST);
+        discoModeRow.add(discoSeg, BorderLayout.EAST);
         SoftSwitch announce = settingsToggle(Lang.t("announce_online"), UserConfig.isLanDiscoverAnnounce(),
                 Lang.t("on_by_default_about_once_a_second_off_an"));
         announce.setEnabled(UserConfig.isLanDiscover());
@@ -3500,6 +3531,8 @@ public class TextSendMain {
             boolean follow = followPort.isSelected();
             pause.setEnabled(on);
             announce.setEnabled(on);
+            discoAuto.setEnabled(on);
+            discoManual.setEnabled(on);
             followPort.setEnabled(on);
             fieldDiscoPort.setEnabled(on && !follow);
             if (follow) {
@@ -3566,6 +3599,8 @@ public class TextSendMain {
 
         JPanel discoCard = softCard();
         cardAdd(discoCard, settingsToggleRow(discover), true);
+        cardAdd(discoCard, discoModeRow, true);
+        cardAdd(discoCard, settingsNoteRow(Lang.t("auto_by_default_manual_waits_for_a_scan")), true);
         cardAdd(discoCard, settingsToggleRow(announce), true);
         cardAdd(discoCard, settingsToggleRow(pause), true);
         cardAdd(discoCard, settingsToggleRow(followPort), true);
@@ -3638,6 +3673,10 @@ public class TextSendMain {
             oldScale[0] = UserConfig.getUiScale();
             UserConfig.resetToDefaults();
             discover.setSelected(false);
+            discoAuto.setSelected(true);
+            discoAuto.setEnabled(false);
+            discoManual.setSelected(false);
+            discoManual.setEnabled(false);
             pause.setSelected(true);
             pause.setEnabled(false);
             announce.setSelected(true);
@@ -3717,12 +3756,12 @@ public class TextSendMain {
         tabBar.add(segment);
 
         String openedLang = UserConfig.getUiLang();
-        String opened = settingsSignature(themeModern, discover, announce, pause, followPort, fieldDiscoPort,
+        String opened = settingsSignature(themeModern, discover, discoAuto, announce, pause, followPort, fieldDiscoPort,
                 fieldMaxClients, qrFocusClose, exclusive, shortCode, shortRotate, fieldShortRot,
                 webBounce, fieldBounce, pinRotate, fieldPinRot, fieldAuthRate, fieldAuthCool,
                 blacklistEditor, webBlacklistEditor, pinIv.minutes[0], shortIv.minutes[0], pinSync.isSelected())
                 + "\n" + openedLang;
-        settingsDirty = () -> !opened.equals(settingsSignature(themeModern, discover, announce, pause, followPort,
+        settingsDirty = () -> !opened.equals(settingsSignature(themeModern, discover, discoAuto, announce, pause, followPort,
                 fieldDiscoPort, fieldMaxClients, qrFocusClose, exclusive, shortCode, shortRotate, fieldShortRot,
                 webBounce, fieldBounce, pinRotate, fieldPinRot, fieldAuthRate, fieldAuthCool,
                 blacklistEditor, webBlacklistEditor, pinIv.minutes[0], shortIv.minutes[0], pinSync.isSelected())
@@ -3808,7 +3847,7 @@ public class TextSendMain {
         settingsApply = () -> {
             String themeBefore = UserConfig.getUiTheme();
             String langBefore = UserConfig.getUiLang();
-            boolean ok = saveSettingsFromDialog(themeModern.isSelected(), discover, announce, pause, followPort,
+            boolean ok = saveSettingsFromDialog(themeModern.isSelected(), discover, discoAuto, announce, pause, followPort,
                     fieldDiscoPort, fieldMaxClients, qrFocusClose, exclusive, shortCode, shortRotate, fieldShortRot,
                     webBounce, fieldBounce, pinRotate, fieldPinRot, fieldAuthRate, fieldAuthCool,
                     blacklistEditor, webBlacklistEditor, restored[0], pinMinutes[0], shortIv.minutes[0],
@@ -3854,7 +3893,8 @@ public class TextSendMain {
         return;
     }
 
-    private static String settingsSignature(JToggleButton themeModern, JToggleButton discover, JToggleButton announce,
+    private static String settingsSignature(JToggleButton themeModern, JToggleButton discover, JToggleButton discoAuto,
+                                            JToggleButton announce,
                                             JToggleButton pause, JToggleButton followPort, JTextField fieldDiscoPort,
                                             JTextField fieldMaxClients, JToggleButton qrFocusClose,
                                             JToggleButton exclusive, JToggleButton shortCode, JToggleButton shortRotate,
@@ -3863,7 +3903,8 @@ public class TextSendMain {
                                             JTextField fieldAuthRate, JTextField fieldAuthCool,
                                             AuthBlacklistEditor appList, AuthBlacklistEditor webList,
                                             boolean pinMin, boolean shortMin, boolean pinSync) {
-        return themeModern.isSelected() + "\n" + discover.isSelected() + "\n" + announce.isSelected() + "\n"
+        return themeModern.isSelected() + "\n" + discover.isSelected() + "\n" + discoAuto.isSelected() + "\n"
+                + announce.isSelected() + "\n"
                 + pause.isSelected() + "\n" + followPort.isSelected() + "\n" + fieldDiscoPort.getText() + "\n"
                 + fieldMaxClients.getText() + "\n" + qrFocusClose.isSelected() + "\n"
                 + exclusive.isSelected() + "\n" + shortCode.isSelected() + "\n" + shortRotate.isSelected() + "\n"
@@ -3876,8 +3917,8 @@ public class TextSendMain {
     }
 
     /** 把设置窗口里的值写入配置。校验失败时返回 false，窗口留着。 */
-    private static boolean saveSettingsFromDialog(boolean wantModern, JToggleButton discover, JToggleButton announce,
-                                                  JToggleButton pause, JToggleButton followPort,
+    private static boolean saveSettingsFromDialog(boolean wantModern, JToggleButton discover, JToggleButton discoAuto,
+                                                  JToggleButton announce, JToggleButton pause, JToggleButton followPort,
                                                   JTextField fieldDiscoPort, JTextField fieldMaxClients,
                                                   JToggleButton qrFocusClose, JToggleButton exclusive,
                                                   JToggleButton shortCode, JToggleButton shortRotate,
@@ -4027,6 +4068,7 @@ public class TextSendMain {
         }
         UserConfig.setLanDiscoverAnnounce(announce.isSelected());
         UserConfig.setLanDiscoverPause(pause.isSelected());
+        UserConfig.setLanDiscoverAuto(discoAuto.isSelected());
         UserConfig.setLanDiscover(discover.isSelected());
         dropBlacklistedPending();
         refreshLanPeers();
@@ -4925,11 +4967,12 @@ public class TextSendMain {
         boolean on = UserConfig.isLanDiscover();
         boolean paused = on && LanDiscover.pausedNow();
         String bindError = on && !paused ? LanDiscover.lastBindError() : "";
-        boolean probing = on && !paused && bindError.isBlank();
-        List<LanDiscover.Peer> peers = probing ? LanDiscover.peers() : List.of();
+        boolean manual = on && !UserConfig.isLanDiscoverAuto();
+        boolean collecting = on && !paused && bindError.isBlank() && LanDiscover.collecting();
+        List<LanDiscover.Peer> peers = on && !paused && bindError.isBlank() ? LanDiscover.peers() : List.of();
         StringBuilder sig = new StringBuilder();
-        sig.append(on).append('|').append(paused).append('|').append(bindError).append('|').append(probing)
-                .append('|').append(UserConfig.getUiLang());
+        sig.append(on).append('|').append(paused).append('|').append(bindError).append('|').append(collecting)
+                .append('|').append(manual).append('|').append(UserConfig.getUiLang());
         for (LanDiscover.Peer peer : peers) {
             String sas = authSasByHost.getOrDefault(authHostKey(peer.host), "");
             sig.append('|').append(peer.name).append('\u0000').append(peer.host).append(':')
@@ -4937,7 +4980,7 @@ public class TextSendMain {
         }
         String next = sig.toString();
         if (next.equals(lanPeerSig) && box.isVisible() == on) {
-            syncLanProbeBreath(probing);
+            syncLanProbeBreath(collecting);
             return;
         }
         if (!bindError.isBlank() && !lanPeerSig.contains(bindError)) {
@@ -4952,22 +4995,40 @@ public class TextSendMain {
                 titleText = Lang.t("connected_discovery_is_paused");
             } else if (!bindError.isBlank()) {
                 titleText = bindError;
-            } else if (peers.isEmpty()) {
-                titleText = Lang.t("looking_no_other_textsend_yet");
-            } else {
+            } else if (!peers.isEmpty()) {
                 titleText = Lang.t("lan_devices_click_to_ask_for_access");
+            } else if (collecting) {
+                titleText = Lang.t("looking_no_other_textsend_yet");
+            } else if (manual) {
+                titleText = Lang.t("manual_tap_probe_for_one_pass");
+            } else {
+                titleText = Lang.t("looking_no_other_textsend_yet");
             }
-            JPanel titleRow = new JPanel(new FlowLayout(FlowLayout.LEFT, UserConfig.s(6), 0));
+            JPanel titleRow = new JPanel(new BorderLayout(UserConfig.s(8), 0));
             titleRow.setOpaque(false);
             titleRow.setAlignmentX(Component.LEFT_ALIGNMENT);
+            JPanel titleLeft = new JPanel(new FlowLayout(FlowLayout.LEFT, UserConfig.s(6), 0));
+            titleLeft.setOpaque(false);
             lanProbeLight = new JLabel("●");
             lanProbeLight.setFont(lanProbeLight.getFont().deriveFont((float) UserConfig.s(12)));
-            lanProbeLight.setVisible(probing);
-            titleRow.add(lanProbeLight);
+            lanProbeLight.setVisible(collecting);
+            titleLeft.add(lanProbeLight);
             JLabel title = new JLabel(titleText);
             title.setForeground(MUTED);
             title.setFont(title.getFont().deriveFont((float) UserConfig.s(12)));
-            titleRow.add(title);
+            titleLeft.add(title);
+            titleRow.add(titleLeft, BorderLayout.CENTER);
+            if (manual && !paused && bindError.isBlank()) {
+                JButton probeBtn = new JButton(Lang.t("probe"));
+                probeBtn.setFont(probeBtn.getFont().deriveFont((float) UserConfig.s(12)));
+                probeBtn.setFocusable(false);
+                probeBtn.addActionListener(e -> {
+                    LanDiscover.probeNow();
+                    lanPeerSig = "";
+                    refreshLanPeers();
+                });
+                titleRow.add(probeBtn, BorderLayout.EAST);
+            }
             box.add(titleRow);
             java.util.Map<String, Integer> idCounts = new java.util.HashMap<>();
             for (LanDiscover.Peer peer : peers) {
@@ -5007,7 +5068,7 @@ public class TextSendMain {
         } else {
             lanProbeLight = null;
         }
-        syncLanProbeBreath(probing);
+        syncLanProbeBreath(collecting);
         box.revalidate();
         box.repaint();
     }
@@ -5824,7 +5885,106 @@ public class TextSendMain {
         }
     }
 
+    private static final String ANDROID_RELEASE_GITHUB = "https://github.com/rmshadows/TextSend_Android/releases";
+    private static final String ANDROID_RELEASE_GITEE = "https://gitee.com/rmshadows/TextSend_Android/releases";
+    private static JWindow helpQrPop;
+
+    private static void hideHelpQr() {
+        if (helpQrPop != null) {
+            helpQrPop.setVisible(false);
+            helpQrPop.dispose();
+            helpQrPop = null;
+        }
+    }
+
+    private static void browseUrl(String url) {
+        try {
+            if (Desktop.isDesktopSupported() && Desktop.getDesktop().isSupported(Desktop.Action.BROWSE)) {
+                Desktop.getDesktop().browse(URI.create(url));
+                return;
+            }
+        } catch (Exception ignored) {
+        }
+        JOptionPane.showMessageDialog(helpDialog, Lang.t("cannot_open_the_browser"),
+                Lang.t("help"), JOptionPane.ERROR_MESSAGE);
+    }
+
+    /** 悬停出下载二维码，点击用浏览器打开。弹出层不接收鼠标，避免挡到链接。 */
+    private static JLabel hoverLink(String label, String url) {
+        JLabel link = new JLabel(label);
+        link.setForeground(ACCENT);
+        link.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        link.setFont(link.getFont().deriveFont(Font.BOLD, (float) UserConfig.s(13)));
+        link.addMouseListener(new MouseAdapter() {
+            @Override
+            public void mouseEntered(MouseEvent e) {
+                showHelpQr(link, url);
+            }
+
+            @Override
+            public void mouseExited(MouseEvent e) {
+                hideHelpQr();
+            }
+
+            @Override
+            public void mouseClicked(MouseEvent e) {
+                browseUrl(url);
+            }
+        });
+        return link;
+    }
+
+    private static void showHelpQr(Component anchor, String url) {
+        hideHelpQr();
+        BufferedImage img;
+        try {
+            img = QR_Util.createQRImage(url, UserConfig.s(128));
+        } catch (Exception ex) {
+            return;
+        }
+        JPanel card = new JPanel();
+        card.setLayout(new BoxLayout(card, BoxLayout.Y_AXIS));
+        card.setBackground(Color.WHITE);
+        card.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createLineBorder(SET_LINE),
+                new EmptyBorder(UserConfig.s(6), UserConfig.s(6), UserConfig.s(6), UserConfig.s(6))));
+        JLabel pic = new JLabel(new ImageIcon(img));
+        pic.setAlignmentX(Component.CENTER_ALIGNMENT);
+        JLabel cap = new JLabel(Lang.t("scan_to_download"));
+        cap.setAlignmentX(Component.CENTER_ALIGNMENT);
+        cap.setForeground(SET_MUTED);
+        cap.setFont(cap.getFont().deriveFont((float) UserConfig.s(12)));
+        card.add(pic);
+        card.add(Box.createVerticalStrut(UserConfig.s(4)));
+        card.add(cap);
+        Window owner = helpDialog != null ? helpDialog : frame;
+        JWindow pop = new JWindow(owner);
+        pop.getContentPane().setBackground(Color.WHITE);
+        pop.getContentPane().add(card);
+        pop.pack();
+        Point at = anchor.getLocationOnScreen();
+        int x = at.x + anchor.getWidth() / 2 - pop.getWidth() / 2;
+        int y = at.y - pop.getHeight() - UserConfig.s(6);
+        Rectangle screen = anchor.getGraphicsConfiguration().getBounds();
+        if (y < screen.y + 4) {
+            y = at.y + anchor.getHeight() + UserConfig.s(6);
+        }
+        if (x < screen.x + 4) {
+            x = screen.x + 4;
+        }
+        if (x + pop.getWidth() > screen.x + screen.width - 4) {
+            x = screen.x + screen.width - pop.getWidth() - 4;
+        }
+        pop.setLocation(x, y);
+        pop.setVisible(true);
+        helpQrPop = pop;
+    }
+
     private static void showHelp() {
+        if (helpDialog != null && helpDialog.isShowing()) {
+            helpDialog.toFront();
+            return;
+        }
         String text = Lang.t("help_body").replace("{v}", VERSION);
         JTextArea area = new JTextArea(text);
         area.setEditable(false);
@@ -5844,29 +6004,45 @@ public class TextSendMain {
         repo.addMouseListener(new MouseAdapter() {
             @Override
             public void mouseClicked(MouseEvent e) {
-                try {
-                    if (Desktop.isDesktopSupported() && Desktop.getDesktop().isSupported(Desktop.Action.BROWSE)) {
-                        Desktop.getDesktop().browse(URI.create("https://github.com/rmshadows/TextSend_Desktop"));
-                    }
-                } catch (Exception ex) {
-                    JOptionPane.showMessageDialog(helpDialog,
-                            Lang.t("cannot_open_the_browser"),
-                            Lang.t("help"), JOptionPane.ERROR_MESSAGE);
-                }
+                browseUrl("https://github.com/rmshadows/TextSend_Desktop");
             }
         });
+        JLabel dlTitle = new JLabel(Lang.t("android_download"));
+        dlTitle.setAlignmentX(Component.CENTER_ALIGNMENT);
+        dlTitle.setForeground(TEXT);
+        dlTitle.setFont(dlTitle.getFont().deriveFont(Font.BOLD, (float) UserConfig.s(13)));
+        dlTitle.setBorder(new EmptyBorder(UserConfig.s(2), 0, UserConfig.s(2), 0));
+        JPanel links = new JPanel(new FlowLayout(FlowLayout.CENTER, UserConfig.s(16), 0));
+        links.setOpaque(false);
+        links.setAlignmentX(Component.CENTER_ALIGNMENT);
+        links.add(hoverLink("GitHub", ANDROID_RELEASE_GITHUB));
+        links.add(hoverLink("Gitee", ANDROID_RELEASE_GITEE));
+        JLabel note = new JLabel(Lang.t("hover_qr_click"));
+        note.setAlignmentX(Component.CENTER_ALIGNMENT);
+        note.setForeground(SET_MUTED);
+        note.setFont(note.getFont().deriveFont((float) UserConfig.s(12)));
+        JPanel foot = new JPanel();
+        foot.setLayout(new BoxLayout(foot, BoxLayout.Y_AXIS));
+        foot.setBackground(CARD);
+        repo.setAlignmentX(Component.CENTER_ALIGNMENT);
+        foot.add(repo);
+        foot.add(dlTitle);
+        foot.add(links);
+        foot.add(note);
         JPanel helpBox = new JPanel(new BorderLayout());
         helpBox.setBackground(CARD);
         helpBox.add(sp, BorderLayout.CENTER);
-        helpBox.add(repo, BorderLayout.SOUTH);
-        if (helpDialog != null && helpDialog.isShowing()) {
-            helpDialog.toFront();
-            return;
-        }
+        helpBox.add(foot, BorderLayout.SOUTH);
         JOptionPane helpPane = new JOptionPane(helpBox, JOptionPane.PLAIN_MESSAGE);
         helpDialog = helpPane.createDialog(frame, Lang.t("help_textsend") + VERSION);
         helpDialog.setModalityType(Dialog.ModalityType.MODELESS);
         helpDialog.setResizable(true);
+        helpDialog.addWindowListener(new WindowAdapter() {
+            @Override
+            public void windowClosing(WindowEvent e) {
+                hideHelpQr();
+            }
+        });
         helpDialog.pack();
         helpDialog.setLocationRelativeTo(frame);
         helpDialog.setVisible(true);

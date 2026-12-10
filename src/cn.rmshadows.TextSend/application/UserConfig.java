@@ -49,6 +49,8 @@ public final class UserConfig {
     private static boolean lanDiscoverPause = true;
     /** 关了就不周期广播，只在收到客户端探测时回复 */
     private static boolean lanDiscoverAnnounce = true;
+    /** 默认自动。手动时客户端要点「探测」才收一轮设备。 */
+    private static boolean lanDiscoverAuto = true;
     private static int lanDiscoverPort = 54300;
     /** 默认开：探测 UDP 口跟连接 TCP 口（listenPort）相同，设置里探测端口框禁用 */
     private static boolean lanDiscoverPortFollowListen = true;
@@ -181,6 +183,7 @@ public final class UserConfig {
             lanDiscover = Boolean.parseBoolean(p.getProperty("lanDiscover", "false"));
             lanDiscoverPause = Boolean.parseBoolean(p.getProperty("lanDiscoverPause", "true"));
             lanDiscoverAnnounce = Boolean.parseBoolean(p.getProperty("lanDiscoverAnnounce", "true"));
+            lanDiscoverAuto = Boolean.parseBoolean(p.getProperty("lanDiscoverAuto", "true"));
             lanDiscoverPort = parsePort(54300, p.getProperty("lanDiscoverPort", "54300"));
             // 旧默认 54301 收成和连接相同的 54300。单独改过的端口不动。
             if (lanDiscoverPort == 54301) {
@@ -267,6 +270,7 @@ public final class UserConfig {
             p.setProperty("lanDiscover", Boolean.toString(lanDiscover));
             p.setProperty("lanDiscoverPause", Boolean.toString(lanDiscoverPause));
             p.setProperty("lanDiscoverAnnounce", Boolean.toString(lanDiscoverAnnounce));
+            p.setProperty("lanDiscoverAuto", Boolean.toString(lanDiscoverAuto));
             p.setProperty("lanDiscoverPort", Integer.toString(lanDiscoverPort));
             p.setProperty("lanDiscoverPortFollowListen", Boolean.toString(lanDiscoverPortFollowListen));
             p.setProperty("maxClients", Integer.toString(maxClients));
@@ -347,6 +351,7 @@ public final class UserConfig {
         lanDiscover = false;
         lanDiscoverPause = true;
         lanDiscoverAnnounce = true;
+        lanDiscoverAuto = true;
         lanDiscoverPort = 54300;
         lanDiscoverPortFollowListen = true;
         maxClients = 7;
@@ -568,6 +573,19 @@ public final class UserConfig {
     public static void setLanDiscoverAnnounce(boolean v) {
         lanDiscoverAnnounce = v;
         save();
+    }
+
+    public static boolean isLanDiscoverAuto() {
+        return lanDiscoverAuto;
+    }
+
+    public static void setLanDiscoverAuto(boolean v) {
+        if (lanDiscoverAuto == v) {
+            return;
+        }
+        lanDiscoverAuto = v;
+        save();
+        LanDiscover.noteModeChanged();
     }
 
     public static boolean isLanDiscoverPause() {

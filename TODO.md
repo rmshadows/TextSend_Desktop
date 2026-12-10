@@ -75,8 +75,8 @@ uTools 先重新加载插件。电脑要重新编译并重启。安卓要装进�
 
 ## 下一轮（三端逐个做）
 
-- [ ] **关于页：下载手机 APK 的二维码。** 对齐 uTools「关于」：鼠标悬停 GitHub / Gitee 弹出二维码，点击用浏览器打开。电脑和安卓的关于页补上同样的悬停二维码，指向 Android Release 的 APK。不把安装包打进程序。uTools 已有，不用再做。
-- [ ] **兼容模式网页底部：各端仓库链接，悬停出二维码。** 现在页底只有「GitHub · TextSend Desktop」。改成三端并列，鼠标悬停弹出该链接的二维码，点击仍用浏览器打开。三端共用这一页，都要带上。
+- [x] **关于页：下载手机 APK 的二维码。** 对齐 uTools「关于」：鼠标悬停 GitHub / Gitee 弹出二维码，点击用浏览器打开。电脑和安卓的关于页补上同样的悬停二维码，指向 Android Release 的 APK。不把安装包打进程序。uTools 已有，不用再做。
+- [x] **兼容模式网页底部：各端仓库链接，悬停出二维码。** 现在页底只有「GitHub · TextSend Desktop」。改成三端并列，鼠标悬停弹出该链接的二维码，点击仍用浏览器打开。三端共用这一页，都要带上。
   - Desktop：`https://github.com/rmshadows/TextSend_Desktop`
   - Android：`https://github.com/rmshadows/TextSend_Android`
   - uTools：`https://github.com/rmshadows/TextSend_Utool`

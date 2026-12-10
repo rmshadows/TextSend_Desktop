@@ -855,6 +855,14 @@
         modeKind = "cert";
         if (tlsLabel) tlsLabel.textContent = t("兼容 · 证书", "Web · cert");
       }
+      if (!sid || !keyB64) {
+        status.textContent = th("请用{h}上「兼容模式」的二维码打开，不要手打地址。", "Open the Web QR on the {h}. Do not type the address.");
+        setLink("dead", t("未连接", "Not connected"));
+        sendBtn.disabled = true;
+        box.disabled = true;
+        lockPicks(true);
+        return;
+      }
       if (location.protocol === "https:") {
         var caRow = document.getElementById("caRow");
         var installCa = document.getElementById("installCa");

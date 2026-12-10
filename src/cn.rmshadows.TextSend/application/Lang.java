@@ -74,7 +74,7 @@ public final class Lang {
         return map;
     }
 
-    /** 只处理 \\ \n \r \t \uXXXX。值的前后空格保留。 */
+    /** 只处理反斜杠、换行、回车、制表符，以及 u 加四位十六进制。值的前后空格保留。 */
     private static String unescape(String raw) {
         StringBuilder out = new StringBuilder(raw.length());
         for (int i = 0; i < raw.length(); i++) {

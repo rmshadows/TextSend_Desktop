@@ -36,6 +36,9 @@ public final class LanDiscover {
     private static final byte VERSION = 1;
     private static final int NAME_MAX = 48;
     private static final long INTERVAL_MS = 1000L;
+    /** 手动模式点一次「探测」后，只收这么久的设备。 */
+    private static final long MANUAL_PROBE_MS = 8000L;
+    private static volatile long probeUntil = 0L;
     /** 超过这个时间没再收到广播就从列表去掉。强杀来不及发下线包，只能靠超时。 */
     private static final long PEER_TTL_MS = 2500L;
 
@@ -84,11 +87,36 @@ public final class LanDiscover {
 
     public static void halt() {
         stop = true;
+        probeUntil = 0L;
         closeSocket();
         synchronized (PEERS) {
             PEERS.clear();
         }
         lastBindError = "";
+    }
+
+    /** 自动一直收设备。手动只在点「探测」后的这一轮里收。 */
+    public static boolean collecting() {
+        return UserConfig.isLanDiscoverAuto() || System.currentTimeMillis() < probeUntil;
+    }
+
+    /** 手动模式扫一轮。自动模式点了也不改。 */
+    public static void probeNow() {
+        if (!UserConfig.isLanDiscover() || UserConfig.isLanDiscoverAuto()) {
+            return;
+        }
+        synchronized (PEERS) {
+            PEERS.clear();
+        }
+        probeUntil = System.currentTimeMillis() + MANUAL_PROBE_MS;
+    }
+
+    /** 自动 / 手动切换后丢掉上一轮列表。 */
+    public static void noteModeChanged() {
+        probeUntil = 0L;
+        synchronized (PEERS) {
+            PEERS.clear();
+        }
     }
 
     public static String lastBindError() {
@@ -279,6 +307,9 @@ public final class LanDiscover {
         }
         Decoded decoded = decode(buf, len);
         if (decoded == null || Arrays.equals(decoded.id, INSTANCE_ID)) {
+            return;
+        }
+        if (!collecting()) {
             return;
         }
         String idKey = toHex(decoded.id);
