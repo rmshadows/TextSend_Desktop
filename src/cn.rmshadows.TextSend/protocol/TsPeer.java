@@ -157,6 +157,7 @@ public final class TsPeer implements Runnable {
             if (onReady != null) {
                 onReady.run();
             }
+            startHeartbeat();
             loop();
         } catch (SocketTimeoutException e) {
             status("【握手】超时（" + (Protocol.HANDSHAKE_TIMEOUT_MS / 1000) + "s） "
@@ -324,6 +325,29 @@ public final class TsPeer implements Runnable {
                 + "  sessionId=" + sessionId + "  peer=" + remote);
     }
 
+    private void startHeartbeat() {
+        Thread t = new Thread(() -> {
+            while (alive.get()) {
+                try {
+                    Thread.sleep(Protocol.HEARTBEAT_MS);
+                } catch (InterruptedException e) {
+                    return;
+                }
+                if (!alive.get() || aesKey == null) {
+                    return;
+                }
+                try {
+                    writeCipher(Protocol.TYPE_PING, new byte[0]);
+                } catch (Exception e) {
+                    close();
+                    return;
+                }
+            }
+        }, "ts-ping");
+        t.setDaemon(true);
+        t.start();
+    }
+
     private void loop() throws Exception {
         while (alive.get() && !socket.isClosed()) {
             Frame f = FrameIO.read(in);
@@ -353,6 +377,8 @@ public final class TsPeer implements Runnable {
                 handleFileDone(plain);
             } else if (f.type == Protocol.TYPE_FILE_CONTROL) {
                 handleFileControl(plain);
+            } else if (f.type == Protocol.TYPE_PING) {
+                // 心跳只保活，不回 ACK
             } else {
                 status("ignore type=" + (f.type & 0xff));
             }

@@ -17,6 +17,8 @@ public final class Protocol {
     public static final byte TYPE_AUTH_OK = 0x03;
     public static final byte TYPE_TEXT = 0x10;
     public static final byte TYPE_ACK = 0x11;
+    /** 会话心跳。旧端忽略不认识的类型，不改协议版本。 */
+    public static final byte TYPE_PING = 0x12;
     public static final byte TYPE_FILE_META = 0x20;
     public static final byte TYPE_FILE_CHUNK = 0x21;
     public static final byte TYPE_FILE_DONE = 0x22;
@@ -33,6 +35,7 @@ public final class Protocol {
     public static final int DEFAULT_PORT = 54300;
     public static final int HANDSHAKE_TIMEOUT_MS = 15_000;
     public static final int ACK_TIMEOUT_MS = 5_000;
+    public static final int HEARTBEAT_MS = 20_000;
 
     /** FILE_DONE 后对端可能还在落盘；按大小放宽，避免大文件误报 ACK timeout。 */
     public static long fileDoneAckMs(long size) {
